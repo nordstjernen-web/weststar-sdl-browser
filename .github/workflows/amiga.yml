@@ -1,0 +1,59 @@
+name: amiga
+
+on:
+  push:
+    branches: [main, amiga-os4-build]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+concurrency:
+  group: amiga-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  amigaos4:
+    name: AmigaOS 4 (PowerPC, cross)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container:
+      image: walkero/amigagccondocker@sha256:99ad1f1cfe0f45eeaca2331ae5bafea0a4d658014083f980c55130e89dd7686a # os4-gcc15-3.7.0
+
+    steps:
+      - name: Probe
+        shell: bash
+        run: |
+          set -x
+          id; head -3 /etc/os-release
+          which gcc cc python3 meson ninja pkg-config file readelf; ls -l /usr/bin/gcc /usr/bin/cc
+          meson --version; ninja --version
+          ppc-amigaos-gcc --version; ppc-amigaos-gcc -v 2>&1 | tail -3
+          ls /opt/ppc-amigaos/bin
+          S=/opt/ppc-amigaos/ppc-amigaos/SDK
+          ls $S $S/local $S/clib4 $S/newlib || true
+          ls $S/local/*/ || true
+          ls $S/local/clib4/lib $S/local/newlib/lib $S/local/common/lib 2>/dev/null | head -400
+          find $S -name '*.pc' | head -200
+          find $S -name 'libSDL2*' ; find $S -name 'SDL_config*.h'
+          find $S -name 'libcurl*'; find $S -name 'libmbed*'; find $S -name 'libfreetype*'; find $S -name 'libharfbuzz*'
+          ls $S/clib4/include $S/clib4/lib | head -200
+          ls $S/clib4/include/sys
+          echo 'int main(void){return 0;}' > t.c
+          ppc-amigaos-gcc -mcrt=clib4 -dM -E t.c | sort | head -80
+          ppc-amigaos-gcc -mcrt=clib4 t.c -o t && file t || true
+          ppc-amigaos-gcc -mcrt=clib4 -athread=native t.c -o t2 && file t2 || true
+          grep -rl getrandom $S/clib4/include | head; grep -rn 'pthread_create' $S/clib4/include | head -3
+          grep -rn 'socketpair\|getaddrinfo' $S/clib4/include | head
+          for p in $(find $S/local -name 'sdl2.pc' -o -name 'sdl3.pc'); do echo "== $p"; cat $p; done
+          true
