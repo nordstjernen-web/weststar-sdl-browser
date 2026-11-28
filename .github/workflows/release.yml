@@ -17,9 +17,7 @@ name: release
 
 on:
   push:
-    tags: ['v*']
-    branches: [release-pipeline]  # TEMPORARY: dry runs before release.yml is on main
-  workflow_dispatch:
+    tags: ['v*']  workflow_dispatch:
     inputs:
       dry_run:
         description: 'Dry run: build and upload the archives as artifacts, make no release'
