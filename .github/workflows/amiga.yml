@@ -30,34 +30,36 @@ jobs:
     container:
       image: walkero/amigagccondocker@sha256:99ad1f1cfe0f45eeaca2331ae5bafea0a4d658014083f980c55130e89dd7686a # os4-gcc15-3.7.0
 
-    steps:
-      - name: Probe
+    defaults:
+      run:
         shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
         run: |
-          set +e +o pipefail -x
-          S=/opt/ppc-amigaos/ppc-amigaos/SDK
-          L=$S/local/clib4/lib/pkgconfig
-          for p in sdl2 sdl3 libcurl freetype2 harfbuzz libpsl zlib sqlite3 libbrotlidec libcrypto libssl openssl; do echo "== $p"; cat $L/$p.pc; done
-          ls $S/local/clib4/lib | grep -i -E 'sdl|curl|mbed|ssl|zstd|fribidi|harf|free'
-          ls $S/clib4/include $S/clib4/lib $S/clib4/include/sys
-          ls $S/local/clib4/include
-          echo 'int main(void){return 0;}' > t.c
-          ppc-amigaos-gcc -mcrt=clib4 -dM -E t.c | sort
-          ppc-amigaos-gcc -mcrt=clib4 t.c -o t; file t; ppc-amigaos-readelf -h t
-          ppc-amigaos-gcc -mcrt=clib4 -athread=native t.c -o t2; file t2
-          ppc-amigaos-gcc -mcrt=clib4 -pie -fPIE t.c -o t3; file t3
-          ppc-amigaos-gcc -mcrt=clib4 -static t.c -o t4; file t4
-          grep -rln 'getrandom\|getentropy\|arc4random' $S/clib4/include
-          grep -rn 'getrandom\|getentropy\|arc4random' $S/clib4/include | head -20
-          grep -rn 'pthread_create\|pthread_key_create\|pthread_once' $S/clib4/include | head
-          grep -rn 'socketpair\|getaddrinfo\|poll' $S/clib4/include | head -20
-          grep -rn 'fork\|execv\|waitpid' $S/clib4/include | head
-          grep -rn 'mmap\|sysconf' $S/clib4/include | head
-          ls $S/clib4/lib/*
-          ls $S/include $S/include/include_h 2>/dev/null | head -50
-          ls $S/include/netinclude 2>/dev/null | head
-          find $S -name 'bsdsocket*' | head
-          grep -n 'VERSION' $S/local/clib4/include/SDL2/SDL_version.h | head
-          head -80 $S/local/clib4/include/SDL2/SDL_config.h
-          ls $S/local/clib4/include/curl; grep -n 'LIBCURL_VERSION ' $S/local/clib4/include/curl/curlver.h
-          true
+          ln -sfn /opt/ppc-amigaos/ppc-amigaos/SDK /SDK
+          ppc-amigaos-gcc --version | head -1
+          meson --version
+          ls -l /etc/ssl/certs/ca-certificates.crt
+
+      - name: Configure
+        run: |
+          meson setup builddir-os4 --cross-file scripts/amigaos4-ppc.ini \
+            -Dca_bundle=/etc/ssl/certs/ca-certificates.crt
+
+      - name: Build
+        run: |
+          ninja -C builddir-os4 -k 0 src/sdl/weststar
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: amigaos4-logs
+          path: builddir-os4/meson-logs
+          retention-days: 7
