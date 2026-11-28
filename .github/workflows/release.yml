@@ -18,6 +18,7 @@ name: release
 on:
   push:
     tags: ['v*']
+    branches: [release-pipeline]  # TEMPORARY: dry runs before release.yml is on main
   workflow_dispatch:
     inputs:
       dry_run:
