@@ -50,8 +50,8 @@ jobs:
           grep -rln 'getrandom\|getentropy\|arc4random' $S/clib4/include
           grep -rn 'getrandom\|getentropy\|arc4random' $S/clib4/include | head -20
           grep -rn 'pthread_create\|pthread_key_create\|pthread_once' $S/clib4/include | head
-          grep -rn 'socketpair\|getaddrinfo\|poll' $S/clib4/include | head -20
-          grep -rn 'fork\|execv\|waitpid' $S/clib4/include | head
+          grep -rn 'socketpair\|getaddrinfo\|poll' $S/clib4/include | head -20
+          grep -rn 'fork\|execv\|waitpid' $S/clib4/include | head
           grep -rn 'mmap\|sysconf' $S/clib4/include | head
           ls $S/clib4/lib/*
           ls $S/include $S/include/include_h 2>/dev/null | head -50
