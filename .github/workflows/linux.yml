@@ -426,7 +426,11 @@ jobs:
           cp LICENSE THIRD-PARTY-LICENSES.md README.md "$name/"
           exe="$name/bin/weststar"
           libs=$(objdump -p "$exe" | awk '$1 == "NEEDED" {print $2}' | sort)
-          pkgs=$(ldd "$exe" | awk '$3 ~ /^\// {print $3}' | while read -r so; do
+          # The packages of the libraries it links itself (ldd lists their
+          # own dependencies too, which the packages bring along).
+          pkgs=$(for lib in $libs; do
+                   so=$(ldd "$exe" | awk -v l="$lib" '$1 == l && $3 ~ /^\// {print $3}')
+                   [ -n "$so" ] || continue
                    dpkg -S "$(readlink -f "$so")" 2>/dev/null || dpkg -S "$so" 2>/dev/null
                  done | cut -d: -f1 | sort -u | tr '\n' ' ')
           glibc=$(objdump -T "$exe" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
