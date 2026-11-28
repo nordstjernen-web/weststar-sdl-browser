@@ -34,26 +34,30 @@ jobs:
       - name: Probe
         shell: bash
         run: |
-          set -x
-          id; head -3 /etc/os-release
-          which gcc cc python3 meson ninja pkg-config file readelf; ls -l /usr/bin/gcc /usr/bin/cc
-          meson --version; ninja --version
-          ppc-amigaos-gcc --version; ppc-amigaos-gcc -v 2>&1 | tail -3
-          ls /opt/ppc-amigaos/bin
+          set +e +o pipefail -x
           S=/opt/ppc-amigaos/ppc-amigaos/SDK
-          ls $S $S/local $S/clib4 $S/newlib || true
-          ls $S/local/*/ || true
-          ls $S/local/clib4/lib $S/local/newlib/lib $S/local/common/lib 2>/dev/null | head -400
-          find $S -name '*.pc' | head -200
-          find $S -name 'libSDL2*' ; find $S -name 'SDL_config*.h'
-          find $S -name 'libcurl*'; find $S -name 'libmbed*'; find $S -name 'libfreetype*'; find $S -name 'libharfbuzz*'
-          ls $S/clib4/include $S/clib4/lib | head -200
-          ls $S/clib4/include/sys
+          L=$S/local/clib4/lib/pkgconfig
+          for p in sdl2 sdl3 libcurl freetype2 harfbuzz libpsl zlib sqlite3 libbrotlidec libcrypto libssl openssl; do echo "== $p"; cat $L/$p.pc; done
+          ls $S/local/clib4/lib | grep -i -E 'sdl|curl|mbed|ssl|zstd|fribidi|harf|free'
+          ls $S/clib4/include $S/clib4/lib $S/clib4/include/sys
+          ls $S/local/clib4/include
           echo 'int main(void){return 0;}' > t.c
-          ppc-amigaos-gcc -mcrt=clib4 -dM -E t.c | sort | head -80
-          ppc-amigaos-gcc -mcrt=clib4 t.c -o t && file t || true
-          ppc-amigaos-gcc -mcrt=clib4 -athread=native t.c -o t2 && file t2 || true
-          grep -rl getrandom $S/clib4/include | head; grep -rn 'pthread_create' $S/clib4/include | head -3
-          grep -rn 'socketpair\|getaddrinfo' $S/clib4/include | head
-          for p in $(find $S/local -name 'sdl2.pc' -o -name 'sdl3.pc'); do echo "== $p"; cat $p; done
+          ppc-amigaos-gcc -mcrt=clib4 -dM -E t.c | sort
+          ppc-amigaos-gcc -mcrt=clib4 t.c -o t; file t; ppc-amigaos-readelf -h t
+          ppc-amigaos-gcc -mcrt=clib4 -athread=native t.c -o t2; file t2
+          ppc-amigaos-gcc -mcrt=clib4 -pie -fPIE t.c -o t3; file t3
+          ppc-amigaos-gcc -mcrt=clib4 -static t.c -o t4; file t4
+          grep -rln 'getrandom\|getentropy\|arc4random' $S/clib4/include
+          grep -rn 'getrandom\|getentropy\|arc4random' $S/clib4/include | head -20
+          grep -rn 'pthread_create\|pthread_key_create\|pthread_once' $S/clib4/include | head
+          grep -rn 'socketpair\|getaddrinfo\|poll' $S/clib4/include | head -20
+          grep -rn 'fork\|execv\|waitpid' $S/clib4/include | head
+          grep -rn 'mmap\|sysconf' $S/clib4/include | head
+          ls $S/clib4/lib/*
+          ls $S/include $S/include/include_h 2>/dev/null | head -50
+          ls $S/include/netinclude 2>/dev/null | head
+          find $S -name 'bsdsocket*' | head
+          grep -n 'VERSION' $S/local/clib4/include/SDL2/SDL_version.h | head
+          head -80 $S/local/clib4/include/SDL2/SDL_config.h
+          ls $S/local/clib4/include/curl; grep -n 'LIBCURL_VERSION ' $S/local/clib4/include/curl/curlver.h
           true
