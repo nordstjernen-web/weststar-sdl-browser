@@ -155,8 +155,6 @@
 /* disable WebSockets */
 #mesondefine CURL_DISABLE_WEBSOCKETS
 
-/* enable NTLM support */
-#mesondefine CURL_ENABLE_NTLM
 
 /* Definition to make a library symbol externally visible. */
 #mesondefine CURL_EXTERN_SYMBOL
@@ -227,6 +225,9 @@
 
 /* Define to 1 if you have the <dlfcn.h> header file. */
 #mesondefine HAVE_DLFCN_H
+
+/* Define to 1 if you have the explicit_bzero function. */
+#mesondefine HAVE_EXPLICIT_BZERO
 
 /* Define to 1 if you have the `eventfd' function. */
 #mesondefine HAVE_EVENTFD
@@ -416,7 +417,7 @@
 #mesondefine HAVE_LIBSSL
 
 /* if zlib is available */
-#mesondefine HAVE_LIBZ
+#mesondefine CURL_HAVE_ZLIB
 
 /* Define to 1 if you have the `zstd' library (-lzstd). */
 #mesondefine HAVE_LIBZSTD

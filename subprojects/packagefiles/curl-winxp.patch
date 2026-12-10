@@ -1,6 +1,6 @@
 --- a/lib/curl_setup.h
 +++ b/lib/curl_setup.h
-@@ -151,11 +151,14 @@
+@@ -155,11 +155,14 @@
  #endif /* HAVE_CONFIG_H */
  
  #ifdef _WIN32
@@ -129,7 +129,7 @@
  #  define CURL_STDCALL
 --- a/lib/curlx/timeval.c
 +++ b/lib/curlx/timeval.c
-@@ -254,7 +254,16 @@
+@@ -256,7 +256,16 @@
   */
  CURLcode curlx_gmtime(time_t intime, struct tm *store)
  {
@@ -238,9 +238,9 @@
 +}
 +
 +#elif !defined(WITHOUT_LIBCURL)
- 
  #include <bcrypt.h>
- #ifndef STATUS_SUCCESS
+ 
+ CURLcode curlx_win32_random(unsigned char *entropy, size_t length)
 --- a/lib/easy_lock.h
 +++ b/lib/easy_lock.h
 @@ -27,7 +27,7 @@

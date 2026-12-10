@@ -3,7 +3,7 @@
 project(
   'curl',
   'c',
-  version: '8.23.0',
+  version: '8.24.0',
   license: 'curl',
   meson_version: '>=0.60.0',
 )
@@ -194,6 +194,7 @@ _headerlist = {
   'stdio.h': ['_fseeki64', 'fseeko', 'snprintf'],
   'stdlib.h': ['_strtoi64', 'arc4random', 'strtoll'],
   'string.h': [
+    'explicit_bzero',
     'memset_explicit',
     'memset_s',
     'strcmpi',
@@ -834,11 +835,8 @@ cdata.set('HAVE_LDAP_SSL', ldaps_opt.allowed())
 
 # NTLM. {{{
 
-ntlm_opt = get_option('ntlm').disable_auto_if(true).require(
-  use_win32_crypto or ssl_backends.length() > 0,
-  error_message: MISSING_LIBS_ERROR,
-)
-cdata.set('CURL_ENABLE_NTLM', ntlm_opt.allowed())
+# NTLM is gone from curl (8.24): the option is kept, and has no effect.
+ntlm_opt = DISABLED_OPT
 
 # }}}
 
@@ -991,7 +989,7 @@ lib_deps += dependency(
   required: libz_opt,
 )
 libz_opt = libz_opt.require(lib_deps[-1].found())
-cdata.set('HAVE_LIBZ', libz_opt.allowed())
+cdata.set('CURL_HAVE_ZLIB', libz_opt.allowed())
 
 # }}}
 
