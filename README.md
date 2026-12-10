@@ -64,7 +64,8 @@ builds it and runs it headless on a few pages.
 Keyboard: Ctrl+L address bar, Ctrl+F find, Alt+Left / Alt+Right back and
 forward, F5 reload, Ctrl+D bookmark, Ctrl+H history, Ctrl+S save the page,
 Ctrl+N new window, Ctrl+W close, Ctrl+= / Ctrl+- / Ctrl+0 zoom, F11 full
-screen.
+screen, F12 the console (what pages log, and their script errors;
+`weststar --debug=js` prints the same on the terminal).
 
 Headless mode needs no display (`weststar --help` lists the options):
 
@@ -77,7 +78,8 @@ weststar --headless --dump=png:page.png https://example.org
 
 - Tabs: each page opens in a window of its own.
 - Printing and PDF export.
-- Developer tools, address-bar suggestions and a downloads list.
+- Developer tools beyond the console (F12), address-bar suggestions and
+  a downloads list.
 - WebGPU (WebGL 1 and 2 are there) and live camera pictures.
 - An Amiga build.
 

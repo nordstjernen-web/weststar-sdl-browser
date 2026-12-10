@@ -3493,6 +3493,135 @@ build_about_third_party(void)
                                      "THIRD-PARTY-LICENSES.md");
 }
 
+/* Appends text for HTML, without the control characters a console line
+ * may carry (a program's ANSI colours: ESC [ 32 m) and capped in length. */
+static void
+console_append_text(GString *s, const char *text)
+{
+    GString *clean = g_string_new(NULL);
+    const char *p = text ? text : "";
+    while (*p && clean->len < 4000) {
+        if (*p == '\x1b' && p[1] == '[') {
+            p += 2;
+            while (*p && !(*p >= '@' && *p <= '~')) p++;
+            if (*p) p++;
+            continue;
+        }
+        if ((unsigned char)*p >= 0x20 || *p == '\n' || *p == '\t')
+            g_string_append_c(clean, *p);
+        p++;
+    }
+    if (*p) g_string_append(clean, " \xe2\x80\xa6");
+    char *valid = g_utf8_make_valid(clean->str, (gssize)clean->len);
+    char *esc = g_markup_escape_text(valid, -1);
+    g_string_append(s, esc);
+    g_free(esc);
+    g_free(valid);
+    g_string_free(clean, TRUE);
+}
+
+/* Builds about:console: what pages wrote to the JavaScript console, their
+ * uncaught errors and the browser's own warnings, from the debug log's
+ * ring (src/debuglog.c), oldest first under the document each belongs to.
+ * It shows every window's pages, so only the browser's UI may open it. */
+static char *
+build_about_console(void)
+{
+    GPtrArray *entries = ns_debug_log_snapshot();
+    GString *rows = g_string_new(NULL);
+    guint shown = 0;
+    for (guint i = 0; i < entries->len; i++) {
+        const ns_dlog_entry *e = g_ptr_array_index(entries, i);
+        const char *msg = e->message ? e->message : "";
+        if (e->level == NS_DLOG_JS && g_strcmp0(e->category, "install") == 0) {
+            if (g_str_has_prefix(msg, "document about:")) continue;
+            g_string_append(rows, "<h3>");
+            console_append_text(rows, g_str_has_prefix(msg, "document ")
+                                          ? msg + 9 : msg);
+            g_string_append(rows, "</h3>\n");
+            continue;
+        }
+        const char *cls = NULL, *label = NULL;
+        if (e->level == NS_DLOG_JS) {
+            cls = "log"; label = "log";
+            static const struct { const char *prefix, *cls; } marks[] = {
+                { "[error] ", "error" }, { "[warn] ", "warn" },
+                { "[info] ", "info" }, { "[debug] ", "debug" },
+            };
+            for (gsize m = 0; m < G_N_ELEMENTS(marks); m++)
+                if (g_str_has_prefix(msg, marks[m].prefix)) {
+                    cls = label = marks[m].cls;
+                    msg += strlen(marks[m].prefix);
+                    break;
+                }
+            if (strcmp(cls, "log") == 0 &&
+                (g_str_has_prefix(msg, "Uncaught ") ||
+                 g_str_has_prefix(msg, "JS error")))
+                cls = label = "error";
+        } else if (e->level == NS_DLOG_ERROR) {
+            cls = "error"; label = "browser";
+        } else if (e->level == NS_DLOG_WARN) {
+            cls = "warn"; label = "browser";
+        } else {
+            continue;
+        }
+        time_t secs = (time_t)(e->time_ms / 1000);
+        struct tm tmv;
+#ifdef G_OS_WIN32
+        localtime_s(&tmv, &secs);
+#else
+        localtime_r(&secs, &tmv);
+#endif
+        g_string_append_printf(rows,
+            "<div class=\"row %s\"><span class=\"t\">%02d:%02d:%02d.%03d</span>"
+            "<span class=\"l\">%s</span><span class=\"m\">",
+            cls, tmv.tm_hour, tmv.tm_min, tmv.tm_sec,
+            (int)(e->time_ms % 1000), label);
+        console_append_text(rows, msg);
+        g_string_append(rows, "</span></div>\n");
+        shown++;
+    }
+    g_ptr_array_unref(entries);
+    g_autofree char *e_title = g_markup_escape_text(ns_i18n("Console"), -1);
+    g_autofree char *e_intro = g_markup_escape_text(
+        ns_i18n("What pages wrote to the JavaScript console, their uncaught "
+                "errors and the browser's own warnings, in every window of "
+                "this run, oldest first. Reload (F5) to update."), -1);
+    g_autofree char *e_empty = g_markup_escape_text(
+        ns_i18n("Nothing has been logged yet."), -1);
+    g_autofree char *empty = shown ? g_strdup("")
+        : g_strdup_printf("<p class=\"empty\">%s</p>", e_empty);
+    char *page = g_strdup_printf(
+        "<!doctype html><html lang=\"%s\" dir=\"%s\"><meta charset=utf-8>"
+        "<title>%s</title><style>\n%s"
+        ".wrap { max-width:1100px; padding-top:24px; }\n"
+        "h1 { font-size:1.3em; margin:0 0 4px; }\n"
+        "p.intro { color:var(--muted); font-size:0.9em; margin:0 0 16px; }\n"
+        "h3 { font:600 0.82em ui-monospace, Menlo, Consolas, monospace;"
+        " color:var(--muted); margin:18px 0 4px; padding-top:10px;"
+        " border-top:1px solid var(--line); word-break:break-all; }\n"
+        ".row { display:flex; gap:10px; padding:3px 6px;"
+        " border-bottom:1px solid var(--line2);"
+        " font:0.82em/1.45 ui-monospace, Menlo, Consolas, monospace; }\n"
+        ".t { color:var(--faint); white-space:nowrap; }\n"
+        ".l { color:var(--faint); width:4.6em; flex:none; }\n"
+        ".m { white-space:pre-wrap; word-break:break-word; min-width:0; }\n"
+        ".row.error { background:rgba(220,38,38,0.10); }\n"
+        ".row.error .l, .row.error .m { color:#c62828; }\n"
+        ".row.warn { background:rgba(217,119,6,0.12); }\n"
+        ".row.warn .l { color:#b45309; }\n"
+        "@media (prefers-color-scheme: dark) {"
+        " .row.error .l, .row.error .m { color:#ff8a80; }"
+        " .row.warn .l { color:#fbbf24; } }\n"
+        ".empty { color:var(--faint); padding:24px 0; }\n"
+        "</style><body><div class=\"wrap\"><h1>%s</h1>"
+        "<p class=\"intro\">%s</p>%s%s</div></body></html>",
+        ns_i18n_html_lang(), ns_i18n_html_dir(), e_title, NS_ABOUT_BASE_CSS,
+        e_title, e_intro, rows->str, empty);
+    g_string_free(rows, TRUE);
+    return page;
+}
+
 typedef struct ns_error_info {
     const char *icon;
     const char *title;
@@ -5102,6 +5231,7 @@ synthesize_about_response(const char *url, const char *top_url,
     if (!g_str_has_prefix(url, "about:")) return FALSE;
     const char *what = url + strlen("about:");
     if ((g_str_equal(what, "history") ||
+         g_str_equal(what, "console") ||
          g_str_equal(what, "config") ||
          g_str_has_prefix(what, "settings")) &&
         !about_request_from_chrome(top_url, navigation)) {
@@ -5207,6 +5337,10 @@ synthesize_about_response(const char *url, const char *top_url,
             "</p></body></html>";
         g_byte_array_append(resp->body, (const guint8 *)body,
                             (guint)strlen(body));
+    } else if (g_str_equal(what, "console")) {
+        char *body = build_about_console();
+        g_byte_array_append(resp->body, (const guint8 *)body, (guint)strlen(body));
+        g_free(body);
     } else if (g_str_equal(what, "license") || g_str_equal(what, "licence")) {
         char *body = build_about_license();
         g_byte_array_append(resp->body, (const guint8 *)body, (guint)strlen(body));

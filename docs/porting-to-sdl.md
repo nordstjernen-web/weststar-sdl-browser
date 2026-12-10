@@ -750,7 +750,7 @@ scale when a `scale()` animation enlarges it.
 | `src/gtk/uiscale.c` | SDL display content scale |
 | GTK print dialog, `print.c` pagination, `--export=pdf:` | removed for now: they drew through Cairo's PDF surface; printing and PDF export are to be redone without Cairo |
 | GTK file dialogs (Save Page, Save as PNG) | `SDL_ShowSaveFileDialog` |
-| Developer tools window | not yet |
+| Developer tools window | the console only: F12 opens `about:console`, built from the debug log (`build_about_console` in `net.c`) |
 | WebGL (`webgl.c`, `glctx.c`, `glsl_validate.c`) | removed with the GTK shell, then brought back as it was: it never drew through GTK, only into an offscreen context of its own (WGL, EGL or CGL) read back into the canvas |
 | Video (`video.c`, `av1.c`, `vp9.c`, `h264.c`, `avc.c`, `yuv.c`, `mfvideo.c`, `videodec.c`, `videoworker.c`, `videolayer.c`) | removed with the GTK shell, then brought back over nscore and the platform layer; `gstvideo.c` is not, because GStreamer is built on GLib |
 | Media Source Extensions (`mse.c`, `mp4.c`, `webm.c`, `progressive.c`, `js_mse.c`) and its AAC/Opus decoders (`audiodec.c`, `src/audio/aac.c`) | removed, then brought back as they were |

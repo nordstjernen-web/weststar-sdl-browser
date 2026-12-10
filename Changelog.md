@@ -25,6 +25,14 @@ Weststar SDL Browser 1.0.3:
   it (`-Dav1=disabled`, `-Dvp9=disabled`, and the new
   `-Dopus=disabled`). OpenH264 stays optional, with a warning when it
   is missing on Linux. docs/building.md lists the packages for openSUSE.
+* F12, Ctrl+Shift+I and a new Console entry in the menu open the
+  console in a window of its own: `about:console` lists what pages wrote
+  with `console.log`, `warn` and `error`, their uncaught script errors
+  and the browser's own warnings, under the address of each document,
+  for every window of the run. Web content cannot open or read it.
+  `--debug` and `--debug=js` now work with a window too, and print the
+  same lines on the terminal. Until now a page's console could be read
+  only in a headless run.
 * Games built with Emscripten's SDL have sound: a ScriptProcessorNode
   now calls its `onaudioprocess` handler and plays what it writes
   (averaged to the mono stream an AudioContext plays), where the node
