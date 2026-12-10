@@ -405,7 +405,7 @@ context). `NS_PANGO_SHAPE_CACHE=0` turns it off.
 | File | Role |
 |------|------|
 | `i18n.c` | UI translation: English-source strings looked up in `data/i18n/*.lang`, one catalogue per language in the OS list with fallback down that list, English last. Built-in about: pages mark strings as `{{Text}}` and expand them with `ns_i18n_expand`. No gettext. |
-| `media_types.c` | The one table of media types the compiled decoders play, which `canPlayType`, `navigator.mediaCapabilities` and `MediaSource.isTypeSupported` all answer from. |
+| `media_types.c` | The one table of media types the compiled decoders play, which `canPlayType`, `navigator.mediaCapabilities` and `MediaSource.isTypeSupported` all answer from. `ns_media_decoders_summary` names the decoders for `--version` and the About page. |
 | `trace.c` | The `--trace=FILE` writer. |
 | `proc_limits.h` | Shell and engine limits: maximum frame size, settle time, zoom range, script-driven redirect cap. |
 | `mat4.h` | 4×4 matrices for CSS 3D transforms. |

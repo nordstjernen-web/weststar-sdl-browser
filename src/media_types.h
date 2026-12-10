@@ -35,6 +35,12 @@ ns_media_answer ns_media_type_support(const char *type,
 const char *ns_media_answer_string(ns_media_answer answer);
 const char *ns_media_select_source(const ns_node *element);
 
+/* The decoders this build plays for the element kind, by name and comma
+ * separated ("MPEG-1, AV1, VP9, VP8, H.264"), or "none". On Windows the
+ * video answer counts Media Foundation's decoders once they are loaded
+ * (ns_mf_video_preinit). The caller frees it. */
+char       *ns_media_decoders_summary(ns_media_element element);
+
 G_END_DECLS
 
 #endif

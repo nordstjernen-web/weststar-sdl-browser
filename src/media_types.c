@@ -8,7 +8,9 @@
 
 #include <string.h>
 
+#include "audiodec.h"
 #include "mse.h"
+#include "videodec.h"
 
 typedef enum {
     NEEDS_NOTHING,
@@ -242,4 +244,35 @@ ns_media_select_source(const ns_node *element)
         return csrc;
     }
     return NULL;
+}
+
+static void
+summary_add(GString *s, const char *name, gboolean have)
+{
+    if (!have) return;
+    if (s->len) g_string_append(s, ", ");
+    g_string_append(s, name);
+}
+
+/* Names the decoders this build has for video or for audio, asking the
+ * same functions canPlayType and MediaSource.isTypeSupported answer from. */
+char *
+ns_media_decoders_summary(ns_media_element element)
+{
+    GString *s = g_string_new(NULL);
+    if (element == NS_MEDIA_ELEMENT_VIDEO) {
+        summary_add(s, "MPEG-1", TRUE);
+        summary_add(s, "AV1", ns_video_decoder_supports("av01"));
+        summary_add(s, "VP9", ns_video_decoder_supports("vp09"));
+        summary_add(s, "VP8", ns_video_decoder_supports("vp08"));
+        summary_add(s, "H.264", ns_video_decoder_supports("avc1"));
+    } else if (have_mixer()) {
+        summary_add(s, "MP3", TRUE);
+        summary_add(s, "MP2", TRUE);
+        summary_add(s, "AAC", ns_audio_decoder_supports("mp4a"));
+        summary_add(s, "Opus", ns_audio_decoder_supports("Opus") || have_opus());
+        summary_add(s, "Vorbis", have_vorbis());
+    }
+    if (!s->len) g_string_append(s, "none");
+    return g_string_free(s, FALSE);
 }
