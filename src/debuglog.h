@@ -21,6 +21,7 @@ typedef enum ns_dlog_level {
 
 typedef struct ns_dlog_entry {
     ns_dlog_level level;
+    gint64        time_ms;     /* wall clock, milliseconds since 1970 */
     char         *category;
     char         *message;
 } ns_dlog_entry;
@@ -31,6 +32,10 @@ void ns_debug_log_init(void);
 
 void ns_debug_log_emit(ns_dlog_level level, const char *category,
                        const char *fmt, ...) G_GNUC_PRINTF(3, 4);
+
+/* A copy of the entries the ring holds, oldest first, for about:console;
+ * free it with g_ptr_array_unref. */
+GPtrArray *ns_debug_log_snapshot(void);
 
 guint ns_debug_log_subscribe(ns_dlog_listener cb, gpointer user_data);
 void  ns_debug_log_unsubscribe(guint id);

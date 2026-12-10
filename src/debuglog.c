@@ -147,6 +147,7 @@ ns_debug_log_emit_v(ns_dlog_level level, const char *category,
     if (!g_dlog_inited) ns_debug_log_init();
     ns_dlog_entry *e = g_new0(ns_dlog_entry, 1);
     e->level = level;
+    e->time_ms = ns_time_real_us() / 1000;
     e->category = g_strdup(category ? category : "");
     e->message = fmt ? g_strdup_vprintf(fmt, ap) : g_strdup("");
 
@@ -170,6 +171,25 @@ ns_debug_log_emit(ns_dlog_level level, const char *category,
     va_start(ap, fmt);
     ns_debug_log_emit_v(level, category, fmt, ap);
     va_end(ap);
+}
+
+GPtrArray *
+ns_debug_log_snapshot(void)
+{
+    GPtrArray *out = g_ptr_array_new_with_free_func(ns_dlog_entry_free);
+    if (!g_dlog_inited) return out;
+    ns_mutex_lock(&g_dlog_mutex);
+    for (GList *l = g_dlog_entries->head; l; l = l->next) {
+        const ns_dlog_entry *e = l->data;
+        ns_dlog_entry *copy = g_new0(ns_dlog_entry, 1);
+        copy->level = e->level;
+        copy->time_ms = e->time_ms;
+        copy->category = g_strdup(e->category);
+        copy->message = g_strdup(e->message);
+        g_ptr_array_add(out, copy);
+    }
+    ns_mutex_unlock(&g_dlog_mutex);
+    return out;
 }
 
 /* Registers a log listener; returns a nonzero id for unsubscribing. */

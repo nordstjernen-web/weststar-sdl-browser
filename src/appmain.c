@@ -410,6 +410,17 @@ ns_preopen_screenshot_outputs(int argc, char **argv)
     }
 }
 
+/* Prints debug-log entries whose level --debug asked for to stderr. */
+static void
+gui_dlog_listener(const ns_dlog_entry *e, gpointer user_data)
+{
+    unsigned mask = GPOINTER_TO_UINT(user_data);
+    if (!e || !(mask & (1u << e->level))) return;
+    fprintf(stderr, "[%s %s] %s\n", ns_dlog_level_name(e->level),
+            e->category ? e->category : "", e->message ? e->message : "");
+    fflush(stderr);
+}
+
 /* Initializes subsystems for a headless run, executes it and prints perf stats with --debug. */
 static int
 ns_run_headless(ns_headless_opts *hopts)
@@ -548,6 +559,9 @@ ns_print_usage(void)
         "  --proxy=URL                   send requests through this proxy\n"
         "  --ignore-certificate-errors   load pages with untrusted TLS\n"
         "                                certificates (servers you control only)\n"
+        "  --debug[=LEVELS]              print diagnostics on the terminal;\n"
+        "                                --debug=js prints what pages log\n"
+        "                                (F12 shows it in a window)\n"
         "\n"
         "Without a window (--headless):\n"
         "  --headless                    load the page without a window\n"
@@ -562,7 +576,8 @@ ns_print_usage(void)
         "  --inspect=SELECTOR            print an element's computed layout\n"
         "  --inspect-at=X,Y              print the element at a point\n"
         "  --act=ACTIONS                 simulate input before dumping\n"
-        "  --debug[=LEVELS]              print engine diagnostics\n"
+        "  --debug[=LEVELS]              print engine diagnostics (all, or of\n"
+        "                                info, warn, error, render, net, js)\n"
         "  --wpt  --wpt-timeout-ms=N     run a web-platform-tests page\n"
         "\n"
         "Other:\n"
@@ -779,6 +794,11 @@ main(int argc, char **argv)
         hopts.dump = NS_DUMP_NONE;
 
     if (proc_mode) {
+        /* --debug with a window: the same lines headless prints, such as
+         * "[js console] ..." for what a page logs, on the terminal. */
+        if (hopts.debug_levels)
+            ns_debug_log_subscribe(gui_dlog_listener,
+                                   GUINT_TO_POINTER(hopts.debug_levels));
         int gui_rc = ns_run_proc_gui(hopts.url, render_driver_override,
                                      private_window, chromeless_window);
         ns_trace_close();

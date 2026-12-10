@@ -663,7 +663,9 @@ run_action(NsWindow *w, int action)
         set_note(w, ns_i18n("Printing is not available yet"));
         break;
     case ACT_DEVTOOLS:
-        set_note(w, ns_i18n("Developer tools are not available yet"));
+        /* The console, in a window of its own beside the page it reports
+         * on: what pages logged and their uncaught errors (about:console). */
+        window_new("about:console", w->private_mode, FALSE);
         break;
     case ACT_NONE:
     case ACT_OPEN_BOOKMARK:
@@ -1080,6 +1082,7 @@ build_app_menu(NsWindow *w, struct nk_context *ctx)
     }
     ITEM(ns_i18n("History"), "Ctrl+H", ACT_HISTORY, TRUE);
     SEP();
+    ITEM(ns_i18n("Console"), "F12", ACT_DEVTOOLS, TRUE);
     ITEM(ns_i18n("Settings"), "", ACT_SETTINGS, TRUE);
     ITEM(ns_i18n("About Weststar SDL Browser"), "", ACT_ABOUT, TRUE);
     SEP();
