@@ -803,10 +803,10 @@ build_toolbar(NsWindow *w, struct nk_context *ctx)
               ns_nk_font(w->nk, NS_NK_FONT_SMALL)->userdata, 12, sec_label,
               (int)strlen(sec_label)) + 12 : 0;
     float zoom_w = zoom != 100 ? 52 : 0;
-    int cols = 7 + (sec_label ? 1 : 0) + (zoom_w > 0 ? 1 : 0);
-    /* Six buttons, the window's padding on both sides, the spacing between
+    int cols = 8 + (sec_label ? 1 : 0) + (zoom_w > 0 ? 1 : 0);
+    /* Seven buttons, the window's padding on both sides, the spacing between
      * widgets, and a pixel of slack. */
-    float fixed = 6 * TB_BUTTON + 2 * 6 + (cols - 1) * 4 + sec_w + zoom_w + 1;
+    float fixed = 7 * TB_BUTTON + 2 * 6 + (cols - 1) * 4 + sec_w + zoom_w + 1;
     float addr_w = MAX(80.0f, W - fixed);
 
     ctx->style.window.fixed_background = nk_style_item_color(nkc(t->toolbar));
@@ -902,6 +902,11 @@ build_toolbar(NsWindow *w, struct nk_context *ctx)
             w->menu_y = TB_H - 2;
         }
     }
+    /* The logo, last: the project's home on the web. weststar-logo is
+     * the application icon with more contrast, for this size. */
+    nk_layout_row_push(ctx, TB_BUTTON);
+    if (icon_button(ctx, "weststar-logo", TRUE))
+        window_load(w, "https://nordstjernen.org");
     nk_layout_row_end(ctx);
 
     /* The line between the chrome and the page. */
