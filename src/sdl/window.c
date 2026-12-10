@@ -1603,9 +1603,25 @@ window_new(const char *url, gboolean private_mode, gboolean chromeless_mode)
         if (mh >= 240 && wh > mh) wh = mh;
         fitted = ww == mw || wh == mh;
     }
-    SDL_WindowFlags wflags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_OPENGL;
+    SDL_WindowFlags wflags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (chromeless_mode) wflags |= SDL_WINDOW_BORDERLESS;
-    SDL_Window *win = SDL_CreateWindow(brand_versioned(), ww, wh, wflags);
+    /* SDL's OpenGL renderer, its first choice where there is no Direct3D
+     * or Metal, draws only in a window made for OpenGL. Given another, it
+     * replaces it, and on X11 the first window shows for a moment before
+     * the second takes its place. So the window is made for OpenGL from
+     * the start, unless SDL will draw with something else: Direct3D or
+     * Metal, or the renderer the render_driver setting names, which would
+     * then have to replace an OpenGL window. Where OpenGL cannot be had
+     * at all, the window is made without it, for the software renderer. */
+    SDL_Window *win = NULL;
+#if !defined(_WIN32) && !defined(__APPLE__)
+    const char *driver = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+    if (!driver || !*driver || SDL_strcmp(driver, "opengl") == 0)
+        win = SDL_CreateWindow(brand_versioned(), ww, wh,
+                               wflags | SDL_WINDOW_OPENGL);
+#endif
+    if (!win)
+        win = SDL_CreateWindow(brand_versioned(), ww, wh, wflags);
     if (!win) {
         g_printerr("weststar: cannot open a window: %s\n", SDL_GetError());
         return NULL;
