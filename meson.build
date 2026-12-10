@@ -268,6 +268,27 @@ libvpx = dependency('vpx', version: '>= 1.8.0', required: get_option('vp9'))
 have_vp9 = libvpx.found()
 libopenh264 = dependency('openh264', version: '>= 2.0.0', required: get_option('h264'))
 have_h264 = libopenh264.found()
+libopus = dependency('opus', required: get_option('opus'))
+# On Linux these libraries are the only decoders of streamed <video>, and a
+# build without them plays no YouTube: there a missing one stops the build
+# unless its option says disabled. OpenH264 stays optional (its patent
+# licence covers only Cisco's binaries), with a warning.
+if host_system == 'linux'
+  codecs_missing = []
+  foreach codec : [['av1', 'dav1d', have_av1], ['vp9', 'vpx', have_vp9],
+                   ['opus', 'opus', libopus.found()]]
+    if not codec[2] and get_option(codec[0]).auto()
+      codecs_missing += '@0@ (-D@1@=disabled to build without)'.format(codec[1], codec[0])
+    endif
+  endforeach
+  if codecs_missing.length() > 0
+    error('Video libraries not found: ' + ', '.join(codecs_missing) +
+          '. Install their development packages (docs/building.md).')
+  endif
+  if not have_h264 and get_option('h264').auto()
+    warning('OpenH264 not found: H.264 <video> (HLS streams) will not play.')
+  endif
+endif
 # Northstar's GStreamer backend is not here: GStreamer is built on GLib,
 # which this browser does not link. Linux decodes with the libraries above.
 # Media Foundation is the default <video> decoder on Windows: the H.264
@@ -278,7 +299,6 @@ libmfuuid = cc.find_library('mfuuid', required: mf_wanted)
 libole32 = cc.find_library('ole32', required: mf_wanted)
 have_media_foundation = libmfuuid.found() and libole32.found() and \
                         cc.has_header('mftransform.h', required: mf_wanted)
-libopus = dependency('opus', required: false)
 libavif = dependency('libavif', required: get_option('avif'))
 have_avif = libavif.found()
 

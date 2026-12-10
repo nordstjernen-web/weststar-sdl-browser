@@ -14,7 +14,8 @@ Debian 13 / Ubuntu 25.04 or newer:
 sudo apt install build-essential git pkg-config meson ninja-build \
     libsdl3-dev libcurl4-openssl-dev libssl-dev \
     libharfbuzz-dev libfribidi-dev libfontconfig-dev \
-    libfreetype-dev libsqlite3-dev libseccomp-dev zlib1g-dev
+    libfreetype-dev libsqlite3-dev libseccomp-dev zlib1g-dev \
+    libdav1d-dev libvpx-dev libopus-dev
 ```
 
 Fedora:
@@ -23,10 +24,25 @@ Fedora:
 sudo dnf install gcc git pkgconf meson ninja-build SDL3-devel \
     libcurl-devel openssl-devel harfbuzz-devel fribidi-devel \
     fontconfig-devel freetype-devel \
-    sqlite-devel libseccomp-devel zlib-devel
+    sqlite-devel libseccomp-devel zlib-devel \
+    libdav1d-devel libvpx-devel opus-devel
+```
+
+openSUSE:
+
+```sh
+sudo zypper install gcc git pkgconf meson ninja SDL3-devel \
+    libcurl-devel libopenssl-devel harfbuzz-devel fribidi-devel \
+    fontconfig-devel freetype2-devel \
+    sqlite3-devel libseccomp-devel zlib-devel \
+    dav1d-devel libvpx-devel libopus-devel
 ```
 
 `libseccomp` is required on Linux — `meson setup` fails without it.
+So are libdav1d, libvpx and libopus, which decode streamed video and
+its sound (YouTube's AV1 and VP9 with Opus): a Linux build without one
+stops at `meson setup` unless `-Dav1=disabled`, `-Dvp9=disabled` or
+`-Dopus=disabled` says to leave it out.
 The Public Suffix List is compiled in (`src/psl.c`), so the browser needs
 no libpsl; a distribution's libcurl may link it for its own cookie
 engine, and its package brings it.
@@ -54,11 +70,11 @@ brings it along), `libopusfile-dev` / `libvorbis-dev` for native
 Ogg Opus/Vorbis decode in the audio mixer, `libthai-dev` for Thai word
 breaking, and `libbrotli-dev` and `libzstd-dev` for Brotli and zstd
 `Content-Encoding`, `libepoxy-dev` and `glslang-dev` for WebGL
-(`libepoxy` and `glslang` in MSYS2), and `libdav1d-dev`, `libvpx-dev`,
-`libopenh264-dev` and `libopus-dev` for AV1, VP9 and H.264 video and
-Opus sound in WebM (`dav1d`, `libvpx` and `opus` in MSYS2; Windows
-decodes through Media Foundation without them). The build works
-without them.
+(`libepoxy` and `glslang` in MSYS2), and `libopenh264-dev`
+(`libopenh264-devel` on openSUSE) for H.264 video; `meson setup` warns
+when it is missing on Linux. Outside Linux `dav1d`, `libvpx` and `opus`
+are optional too (Windows decodes through Media Foundation without
+them). The build works without them.
 
 ### Installing SDL3 from source
 
@@ -391,8 +407,9 @@ once (`apt install ccache` / `dnf install ccache`). Optionally use the
 | `ca_bundle` | empty | A file of CA certificates in PEM format, such as [Mozilla's set from curl.se](https://curl.se/docs/caextract.html), to compile into the browser as its own trust store for HTTPS. It is used where the system has no certificate file, and wherever the environment has `NS_CA_BUNDLE=builtin`, for a system whose own root certificates are too old. (`NS_CA_BUNDLE` may also name a certificate file to use, in any build.) The certificates are as old as the build: a browser built this way needs rebuilding to learn of new ones. |
 | `spellcheck` | `auto` | Spell checking in editable text through Enchant 2. `auto` builds it where Enchant is installed; `enabled` requires it; `disabled` leaves it out. The browser itself uses no GLib, but the system's Enchant is built on GLib and loads it for itself: the browser hands Enchant only C strings and includes no GLib header. |
 | `webgl` | `auto` | WebGL 1 and 2 over an offscreen OpenGL context through libepoxy, with every shader checked by glslang first. `auto` builds it where both are installed; `enabled` requires them; `disabled` leaves it out, and `getContext("webgl")` returns `null`. See [webgl.md](webgl.md). |
-| `av1` | `auto` | Decode AV1 `<video>` through libdav1d: the codec YouTube prefers. |
-| `vp9` | `auto` | Decode VP9 and VP8 `<video>` through libvpx. |
+| `av1` | `auto` | Decode AV1 `<video>` through libdav1d: the codec YouTube prefers. On Linux `auto` requires it; `disabled` builds without. |
+| `vp9` | `auto` | Decode VP9 and VP8 `<video>` through libvpx. On Linux `auto` requires it; `disabled` builds without. |
+| `opus` | `auto` | Decode the Opus sound of WebM and MP4 `<video>` through libopus. On Linux `auto` requires it; `disabled` builds without. |
 | `h264` | `auto` | Decode H.264 `<video>` through OpenH264. The patent licence Cisco pays for covers only the OpenH264 binaries Cisco distributes, not a build from source. |
 | `mediafoundation` | `auto` | Decode `<video>` through Windows Media Foundation, the default on Windows: the system's H.264 decoder, and AV1 and VP9 where the Video Extensions are installed. `NS_VIDEO_DECODER=native` at run time uses the libraries above instead. MPEG-1 video is always built (pl_mpeg). |
 | `avif` | `auto` | Decode AVIF through libavif. Disabling drops a full AV1 decoder; AVIF images then fail to decode. |

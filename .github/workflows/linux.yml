@@ -164,6 +164,7 @@ jobs:
       - name: Configure and build
         run: |
           meson setup builddir --werror -Db_lto=false -Dpdfjs=disabled \
+            -Dav1=disabled -Dvp9=disabled -Dopus=disabled \
             -Dsdl=sdl2 --force-fallback-for=sdl2 \
             -Dsdl2:default_library=shared
           meson compile -C builddir
@@ -239,6 +240,7 @@ jobs:
       - name: Configure and build
         run: |
           meson setup builddir --werror -Db_lto=false -Dpdfjs=disabled \
+            -Dav1=disabled -Dvp9=disabled -Dopus=disabled \
             -Dcrypto=mbedtls -Dfontconfig=disabled \
             -Dca_bundle=/etc/ssl/certs/ca-certificates.crt -Dc_std=gnu11
           meson compile -C builddir
