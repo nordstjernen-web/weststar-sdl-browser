@@ -1603,7 +1603,7 @@ window_new(const char *url, gboolean private_mode, gboolean chromeless_mode)
         if (mh >= 240 && wh > mh) wh = mh;
         fitted = ww == mw || wh == mh;
     }
-    SDL_WindowFlags wflags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags wflags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_OPENGL;
     if (chromeless_mode) wflags |= SDL_WINDOW_BORDERLESS;
     SDL_Window *win = SDL_CreateWindow(brand_versioned(), ww, wh, wflags);
     if (!win) {
