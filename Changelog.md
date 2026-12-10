@@ -25,6 +25,8 @@ Weststar SDL Browser 1.0.3:
   it (`-Dav1=disabled`, `-Dvp9=disabled`, and the new
   `-Dopus=disabled`). OpenH264 stays optional, with a warning when it
   is missing on Linux. docs/building.md lists the packages for openSUSE.
+* The toolbar ends in a button with the W logo, drawn with more
+  contrast than the application icon, that opens nordstjernen.org.
 * The browser says which decoders it was built with: `weststar
   --version` and the Features list of About Weststar SDL Browser show
   "Video decoders" and "Audio decoders" lines, such as "MPEG-1, AV1,

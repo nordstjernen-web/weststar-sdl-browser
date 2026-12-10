@@ -88,7 +88,7 @@ endif
 # The chrome's SVG icons (src/sdl/icons.c), embedded like any other file,
 # and ns_icons.h, a table over them by name, written at configure time.
 ns_icon_names = [
-  'weststar', 'weststar-back', 'weststar-forward', 'weststar-home',
+  'weststar', 'weststar-logo', 'weststar-back', 'weststar-forward', 'weststar-home',
   'weststar-reload', 'weststar-stop', 'weststar-print', 'weststar-downloads',
   'weststar-bookmarks', 'weststar-bookmarks-saved', 'weststar-console',
   'weststar-settings', 'weststar-about', 'weststar-stage-connect',
