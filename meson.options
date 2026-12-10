@@ -5,9 +5,11 @@ option('wasm', type: 'feature', value: 'auto',
 option('spellcheck', type: 'feature', value: 'auto',
        description: 'Spell checking in editable text through the Enchant library (auto: when Enchant 2 is installed). The browser itself uses no GLib, but the system Enchant is built on GLib and brings it in as its own dependency.')
 option('av1', type: 'feature', value: 'auto',
-       description: 'Decode AV1 <video> through libdav1d (on by default when dav1d is present): the codec YouTube streams to browsers that support it.')
+       description: 'Decode AV1 <video> through libdav1d: the codec YouTube streams to browsers that support it. Auto: built when dav1d is present, and required on Linux.')
 option('vp9', type: 'feature', value: 'auto',
-       description: 'Decode VP9 <video> through libvpx (on by default when libvpx is present).')
+       description: 'Decode VP9 <video> through libvpx. Auto: built when libvpx is present, and required on Linux.')
+option('opus', type: 'feature', value: 'auto',
+       description: 'Decode the Opus sound of WebM and MP4 <video> through libopus. Auto: built when libopus is present, and required on Linux.')
 option('h264', type: 'feature', value: 'auto',
        description: 'Decode H.264 (AVC) <video> through OpenH264 (on by default when openh264 is present): the codec of HLS streams such as PeerTube and Twitch. Only Cisco-built OpenH264 binaries are covered by the H.264 patent license Cisco pays for; distribution builds from source are not.')
 option('mediafoundation', type: 'feature', value: 'auto',

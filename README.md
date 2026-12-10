@@ -45,7 +45,8 @@ Weststar builds with meson and ninja. On Debian or Ubuntu:
 sudo apt install build-essential pkg-config meson ninja-build \
     libsdl3-dev libcurl4-openssl-dev libssl-dev libharfbuzz-dev \
     libfribidi-dev libfontconfig-dev libfreetype-dev \
-    libsqlite3-dev libseccomp-dev zlib1g-dev
+    libsqlite3-dev libseccomp-dev zlib1g-dev \
+    libdav1d-dev libvpx-dev libopus-dev
 meson setup builddir
 meson compile -C builddir
 ./builddir/src/sdl/weststar https://example.org

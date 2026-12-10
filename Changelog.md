@@ -16,6 +16,13 @@ Weststar SDL Browser 1.0.3:
   GLib, libpsl and SDL2's development files are no longer installed in
   CI.
 * Ctrl+P no longer suggests `--export=pdf:`, which has been removed.
+* On Linux the build now requires libdav1d, libvpx and libopus, the
+  decoders of streamed video: without them YouTube showed no picture,
+  and `meson setup` said so only as three `false` lines in its summary.
+  A missing one stops `meson setup` with the option that builds without
+  it (`-Dav1=disabled`, `-Dvp9=disabled`, and the new
+  `-Dopus=disabled`). OpenH264 stays optional, with a warning when it
+  is missing. docs/building.md lists the packages for openSUSE.
 
 Weststar SDL Browser 1.0.2:
 ===========================

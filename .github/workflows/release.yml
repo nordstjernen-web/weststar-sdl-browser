@@ -124,7 +124,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -o pipefail
-          meson setup builddir
+          meson setup builddir -Dav1=disabled -Dvp9=disabled -Dopus=disabled
           meson dist -C builddir --no-tests --include-subprojects --formats xztar
           mv "builddir/meson-dist/weststar-$VERSION.tar.xz" "weststar-$VERSION-source.tar.xz"
           tar tJf "weststar-$VERSION-source.tar.xz" | awk -F/ 'NF > 2 && $2 == "subprojects" {print $3}' | sort -u
