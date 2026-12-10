@@ -270,10 +270,13 @@ libopenh264 = dependency('openh264', version: '>= 2.0.0', required: get_option('
 have_h264 = libopenh264.found()
 libopus = dependency('opus', required: get_option('opus'))
 # On Linux these libraries are the only decoders of streamed <video>, and a
-# build without them plays no YouTube: there a missing one stops the build
-# unless its option says disabled. OpenH264 stays optional (its patent
-# licence covers only Cisco's binaries), with a warning.
-if host_system == 'linux'
+# build without them plays no YouTube; on Windows they stand in where Media
+# Foundation lacks the AV1 or VP9 Video Extension, and libopus is the only
+# Opus decoder. There a missing one stops the build unless its option says
+# disabled. Windows XP builds with none of them. OpenH264 stays optional
+# (its patent licence covers only Cisco's binaries), with a warning on
+# Linux, where nothing else decodes H.264.
+if host_system == 'linux' or (host_system == 'windows' and not ns_winxp)
   codecs_missing = []
   foreach codec : [['av1', 'dav1d', have_av1], ['vp9', 'vpx', have_vp9],
                    ['opus', 'opus', libopus.found()]]
@@ -285,7 +288,7 @@ if host_system == 'linux'
     error('Video libraries not found: ' + ', '.join(codecs_missing) +
           '. Install their development packages (docs/building.md).')
   endif
-  if not have_h264 and get_option('h264').auto()
+  if host_system == 'linux' and not have_h264 and get_option('h264').auto()
     warning('OpenH264 not found: H.264 <video> (HLS streams) will not play.')
   endif
 endif
