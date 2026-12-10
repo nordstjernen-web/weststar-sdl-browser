@@ -25,6 +25,12 @@ Weststar SDL Browser 1.0.3:
   it (`-Dav1=disabled`, `-Dvp9=disabled`, and the new
   `-Dopus=disabled`). OpenH264 stays optional, with a warning when it
   is missing on Linux. docs/building.md lists the packages for openSUSE.
+* The browser says which decoders it was built with: `weststar
+  --version` and the Features list of About Weststar SDL Browser show
+  "Video decoders" and "Audio decoders" lines, such as "MPEG-1, AV1,
+  VP9, VP8, H.264" and "MP3, MP2, AAC, Opus". They ask the functions
+  `canPlayType` and `MediaSource.isTypeSupported` answer from, and on
+  Windows count Media Foundation's decoders.
 
 Weststar SDL Browser 1.0.2:
 ===========================

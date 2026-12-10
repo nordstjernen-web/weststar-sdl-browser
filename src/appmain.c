@@ -45,6 +45,7 @@
 #include "debuglog.h"
 #include "font.h"
 #include "glctx.h"
+#include "media_types.h"
 #include "mfvideo.h"
 #include "engine.h"
 #include "headless.h"
@@ -583,6 +584,13 @@ main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (g_strcmp0(argv[i], "--version") == 0) {
             g_print("Weststar SDL Browser %s\n", NS_VERSION);
+            /* Media Foundation's decoders count once they are loaded. */
+            ns_mf_video_preinit();
+            char *video = ns_media_decoders_summary(NS_MEDIA_ELEMENT_VIDEO);
+            char *audio = ns_media_decoders_summary(NS_MEDIA_ELEMENT_AUDIO);
+            g_print("Video decoders: %s\nAudio decoders: %s\n", video, audio);
+            g_free(video);
+            g_free(audio);
             return 0;
         }
         if (g_strcmp0(argv[i], "--help") == 0 || g_strcmp0(argv[i], "-h") == 0) {

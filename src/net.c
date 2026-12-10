@@ -9,6 +9,7 @@
 #include "plat/ns_fs.h"
 #include "plat/ns_plat.h"
 #include "security.h"
+#include "media_types.h"
 #include "mime_guess.h"
 #include "plat/ns_plat.h"
 #include "plat/ns_env.h"
@@ -3346,6 +3347,14 @@ about_diagnostics_html(void)
     diag_kv(s, "Networking", curl_version());
 
     diag_heading(s, "Features");
+    {
+        char *video = ns_media_decoders_summary(NS_MEDIA_ELEMENT_VIDEO);
+        char *audio = ns_media_decoders_summary(NS_MEDIA_ELEMENT_AUDIO);
+        diag_kv(s, "Video decoders", video);
+        diag_kv(s, "Audio decoders", audio);
+        g_free(video);
+        g_free(audio);
+    }
 #ifdef NS_HAVE_AVIF
     diag_feature(s, "AVIF images", TRUE);
 #else
