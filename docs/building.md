@@ -193,7 +193,7 @@ has required Windows Vista since 8.19 (`curl-winxp.patch`: critical
 sections, a condition variable made of a semaphore, `RtlGenRandom`,
 `gmtime` and the C runtime's functions XP has, and no
 `if_nametoindex`). curl's meson port (`packagefiles/curl`, WrapDB's
-for 8.12 brought to 8.23) adds the Mbed TLS backend.
+for 8.12 brought to 8.24) adds the Mbed TLS backend.
 
 `scripts/check-xp-imports.py` reads the import tables of the
 executable (and of any DLL given with it) and fails on any DLL or

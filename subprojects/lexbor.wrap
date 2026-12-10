@@ -1,7 +1,8 @@
 [wrap-git]
 # master after v3.0.1 (no newer release), pinned to its commit for its
-# memory-safety fixes.
+# memory-safety fixes, and its fixes to the HTML tree builder, to names in
+# SVG and MathML, and to ill-formed UTF-8 in URLs and IDNA.
 url = https://github.com/lexbor/lexbor.git
-revision = 7f9812fcc76f8ee5808ce452cfbed46521b70fc9
+revision = a3ef34984689fe514716ccc561234a5a8266db4d
 depth = 1
 patch_directory = lexbor
