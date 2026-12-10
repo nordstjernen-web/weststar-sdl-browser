@@ -25,6 +25,22 @@ Weststar SDL Browser 1.0.3:
   it (`-Dav1=disabled`, `-Dvp9=disabled`, and the new
   `-Dopus=disabled`). OpenH264 stays optional, with a warning when it
   is missing on Linux. docs/building.md lists the packages for openSUSE.
+* Games built with Emscripten's SDL have sound: a ScriptProcessorNode
+  now calls its `onaudioprocess` handler and plays what it writes
+  (averaged to the mono stream an AudioContext plays), where the node
+  was silent before. `createScriptProcessor` checks its buffer size and
+  channel counts as the specification says.
+* A BigInt compared with a negative number outside the 32-bit range, or
+  with a negative fraction, could get the wrong answer in QuickJS-ng:
+  `-12n < -9007199254740992` was true. Emscripten checks every 64-bit
+  file offset that way, so seeking backwards in a file failed, and with
+  it loading sounds in SDL_mixer ("Error seeking in datastream")
+  (`quickjs-ng-bigint-float-compare.patch`; Bellard's QuickJS already
+  had it right).
+* On Linux a GPU that stops at OpenGL ES 2 gets no WebGL context, and
+  `getContext("webgl")` returns null, where the browser aborted on the
+  first WebGL page ("No provider of glClearBufferfv found"): WebGL 1 is
+  drawn with OpenGL ES 3 calls too.
 * The toolbar ends in a button with the W logo, drawn with more
   contrast than the application icon, that opens nordstjernen.org.
 * The browser says which decoders it was built with: `weststar

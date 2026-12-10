@@ -47,7 +47,8 @@ available in workers.
    pbuffer fallback; GLES is requested so GLSL ES shaders (`#version 100`,
    `#version 300 es`) compile natively. It is always created with
    `EGL_EXT_create_context_robustness`; a driver without that extension
-   gets no WebGL context. On Windows it is a desktop OpenGL context
+   gets no WebGL context. Nor does a GPU that stops at OpenGL ES 2: the
+   context asked for is OpenGL ES 3, which WebGL 1 is drawn with too. On Windows it is a desktop OpenGL context
    created through **WGL** on a hidden window, with
    `WGL_ARB_create_context_robustness` when the driver has it and an
    ordinary context when it does not (AMD's driver, for one). On macOS it is a **CGL** context

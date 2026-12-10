@@ -41,6 +41,7 @@ typedef struct ns_wa_walk {
     guint   renders_left;
     double  blk;        /* unique id of the block being rendered */
     double  t0;         /* context time of the block's first frame */
+    gboolean realtime;  /* an AudioContext playing, not an offline render */
 } ns_wa_walk;
 
 static void ns_wa_render(JSContext *ctx, JSValueConst node, uint32_t frames,
@@ -817,6 +818,73 @@ ns_wa_waveshaper(JSContext *ctx, JSValueConst node, uint32_t frames,
     JS_FreeValue(ctx, curve);
 }
 
+/* A ScriptProcessorNode: the page's onaudioprocess fills the node's output
+ * buffer, bufferSize frames at a time, and the blocks rendered play it out.
+ * The handler runs here, in the middle of a render, each time the buffer has
+ * been played to its end; nothing holds a pointer into a typed array across
+ * the call, and a context the handler closes is freed once the render is
+ * over (ns_wa_rt_pump). The stream is mono, so the output's channels are
+ * averaged. The node's inputs are not rendered: inputBuffer is silence,
+ * which is all a page that only generates sound, as SDL's does, looks at.
+ * An offline render plays nothing. */
+static void
+ns_wa_script_processor(JSContext *ctx, JSValueConst node, uint32_t frames,
+                       float *out, const ns_wa_walk *walk)
+{
+    if (!walk->realtime) return;
+    double size = ns_wa_num(ctx, node, "bufferSize", 0.0);
+    if (!(size >= frames)) return;
+    JSValue outbuf = JS_GetPropertyStr(ctx, node, "_rtOut");
+    JSValue chans = JS_GetPropertyStr(ctx, outbuf, "_chans");
+    uint32_t nch = JS_IsObject(chans) ? ns_js_array_length(ctx, chans) : 0;
+    /* Rendered twice in a block (fan-out), it plays the same frames twice. */
+    if (ns_wa_num(ctx, node, "_rtBlk", -1.0) != walk->blk) {
+        double pos = ns_wa_num(ctx, node, "_rtPos", size);
+        if (pos + frames > size) {
+            for (uint32_t c = 0; c < nch; c++) {
+                JSValue arr = JS_GetPropertyUint32(ctx, chans, c);
+                uint32_t n = 0;
+                float *data = ns_wa_float32(ctx, arr, &n);
+                if (data) memset(data, 0, n * sizeof(float));
+                JS_FreeValue(ctx, arr);
+            }
+            JSValue handler = JS_GetPropertyStr(ctx, node, "onaudioprocess");
+            if (JS_IsFunction(ctx, handler)) {
+                JSValue ev = JS_NewObject(ctx);
+                JS_SetPropertyStr(ctx, ev, "type", JS_NewString(ctx, "audioprocess"));
+                JS_SetPropertyStr(ctx, ev, "target", JS_DupValue(ctx, node));
+                JS_SetPropertyStr(ctx, ev, "currentTarget", JS_DupValue(ctx, node));
+                JS_SetPropertyStr(ctx, ev, "outputBuffer", JS_DupValue(ctx, outbuf));
+                JS_SetPropertyStr(ctx, ev, "inputBuffer",
+                                  JS_GetPropertyStr(ctx, node, "_rtIn"));
+                JS_SetPropertyStr(ctx, ev, "playbackTime",
+                                  JS_NewFloat64(ctx, walk->t0));
+                JSValue r = JS_Call(ctx, handler, node, 1, (JSValueConst *)&ev);
+                if (JS_IsException(r)) JS_FreeValue(ctx, JS_GetException(ctx));
+                JS_FreeValue(ctx, r);
+                JS_FreeValue(ctx, ev);
+            }
+            JS_FreeValue(ctx, handler);
+            pos = 0;
+        }
+        JS_SetPropertyStr(ctx, node, "_rtBlk", JS_NewFloat64(ctx, walk->blk));
+        JS_SetPropertyStr(ctx, node, "_rtBlkPos", JS_NewFloat64(ctx, pos));
+        JS_SetPropertyStr(ctx, node, "_rtPos", JS_NewFloat64(ctx, pos + frames));
+    }
+    double at_d = ns_wa_num(ctx, node, "_rtBlkPos", 0.0);
+    uint32_t at = at_d >= 0 && at_d < size ? (uint32_t)at_d : 0;
+    for (uint32_t c = 0; c < nch; c++) {
+        JSValue arr = JS_GetPropertyUint32(ctx, chans, c);
+        uint32_t n = 0;
+        const float *data = ns_wa_float32(ctx, arr, &n);
+        for (uint32_t i = 0; data && i < frames && at + i < n; i++)
+            out[i] += data[at + i] / (float)nch;
+        JS_FreeValue(ctx, arr);
+    }
+    JS_FreeValue(ctx, chans);
+    JS_FreeValue(ctx, outbuf);
+}
+
 /* Renders one block (at most NS_WA_BLOCK frames) of a node by _kind. */
 static void
 ns_wa_render(JSContext *ctx, JSValueConst node, uint32_t frames,
@@ -829,6 +897,8 @@ ns_wa_render(JSContext *ctx, JSValueConst node, uint32_t frames,
         ns_wa_oscillator(ctx, node, frames, rate, out, walk);
     } else if (strcmp(kind, "buffersource") == 0) {
         ns_wa_buffer_source(ctx, node, frames, rate, out, walk);
+    } else if (strcmp(kind, "scriptprocessor") == 0) {
+        ns_wa_script_processor(ctx, node, frames, out, walk);
     } else if (strcmp(kind, "constant") == 0) {
         uint32_t first, last;
         ns_wa_window(ctx, node, frames, rate, walk, &first, &last);
@@ -862,13 +932,13 @@ ns_wa_render(JSContext *ctx, JSValueConst node, uint32_t frames,
 /* Renders frames of the graph feeding destination, starting at context time t0. */
 static void
 ns_wa_render_span(JSContext *ctx, JSValueConst destination, uint32_t frames,
-                  double rate, double t0, float *out)
+                  double rate, double t0, gboolean realtime, float *out)
 {
     memset(out, 0, (size_t)frames * sizeof(float));
     for (uint32_t off = 0; off < frames; off += NS_WA_BLOCK) {
         uint32_t n = MIN((uint32_t)NS_WA_BLOCK, frames - off);
         ns_wa_walk walk = { 0, NS_WA_MAX_NODE_RENDERS, ns_wa_next_block(),
-                            t0 + off / rate };
+                            t0 + off / rate, realtime };
         ns_wa_render(ctx, destination, n, rate, out + off, &walk);
     }
     for (uint32_t i = 0; i < frames; i++) {
@@ -886,7 +956,7 @@ ns_webaudio_render_offline(JSContext *ctx, JSValueConst destination,
     if (!ctx || !out || !frames || !(rate > 0)) return FALSE;
     memset(out, 0, frames * sizeof(float));
     if (!JS_IsObject(destination)) return FALSE;
-    ns_wa_render_span(ctx, destination, frames, rate, 0.0, out);
+    ns_wa_render_span(ctx, destination, frames, rate, 0.0, FALSE, out);
     return TRUE;
 }
 
@@ -990,7 +1060,7 @@ ns_wa_rt_pump(ns_wa_rt *rt)
     rt->busy++;
     JSValue dest = JS_GetPropertyStr(rt->ctx, rt->obj, "destination");
     ns_wa_render_span(rt->ctx, dest, frames, rt->rate,
-                      (double)rt->rendered / rt->rate, buf);
+                      (double)rt->rendered / rt->rate, TRUE, buf);
     JS_FreeValue(rt->ctx, dest);
     rt->busy--;
     if (rt->dead) {

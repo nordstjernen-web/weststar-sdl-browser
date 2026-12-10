@@ -12003,6 +12003,12 @@ ns_audio_make_listener(JSContext *ctx)
     return l;
 }
 
+static JSValue ns_audio_make_buffer(JSContext *ctx, uint32_t channels,
+                                    uint32_t length, double sample_rate);
+static JSValue ns_audio_buffer_getChannelData(JSContext *ctx,
+                                              JSValueConst this_val,
+                                              int argc, JSValueConst *argv);
+
 /* BaseAudioContext.createX(); magic indexes the node kind table. */
 static JSValue
 ns_audio_create_node(JSContext *ctx, JSValueConst this_val,
@@ -12061,6 +12067,47 @@ ns_audio_create_node(JSContext *ctx, JSValueConst this_val,
                 "createDelay: maxDelayTime must be between 0 and 180 seconds");
         }
         JS_SetPropertyStr(ctx, n, "_maxDelay", JS_NewFloat64(ctx, max_delay));
+    }
+    if (strcmp(kind, "scriptprocessor") == 0) {
+        /* createScriptProcessor(bufferSize, inputChannels, outputChannels):
+         * the node keeps one output and one input AudioBuffer of bufferSize
+         * frames, which the renderer hands to onaudioprocess each time it
+         * has played the last one out (ns_wa_script_processor). */
+        int32_t size = 0, ins = 2, outs = 2;
+        if ((argc >= 1 && !JS_IsUndefined(argv[0]) && JS_ToInt32(ctx, &size, argv[0])) ||
+            (argc >= 2 && !JS_IsUndefined(argv[1]) && JS_ToInt32(ctx, &ins, argv[1])) ||
+            (argc >= 3 && !JS_IsUndefined(argv[2]) && JS_ToInt32(ctx, &outs, argv[2]))) {
+            JS_FreeValue(ctx, n);
+            return JS_EXCEPTION;
+        }
+        if (size == 0) size = 1024;
+        if (size < 256 || size > 16384 || (size & (size - 1)) != 0) {
+            JS_FreeValue(ctx, n);
+            return ns_throw_dom_exception(ctx, "IndexSizeError", 1,
+                "createScriptProcessor: the buffer size must be a power of "
+                "two between 256 and 16384");
+        }
+        if (ins < 0 || ins > 32 || outs < 0 || outs > 32 ||
+            (ins == 0 && outs == 0)) {
+            JS_FreeValue(ctx, n);
+            return ns_throw_dom_exception(ctx, "IndexSizeError", 1,
+                "createScriptProcessor: channel counts out of range");
+        }
+        double rate = 44100.0;
+        JSValue r = JS_GetPropertyStr(ctx, this_val, "sampleRate");
+        if (JS_ToFloat64(ctx, &rate, r) < 0)
+            JS_FreeValue(ctx, JS_GetException(ctx));
+        JS_FreeValue(ctx, r);
+        JS_SetPropertyStr(ctx, n, "bufferSize", JS_NewInt32(ctx, size));
+        JS_SetPropertyStr(ctx, n, "onaudioprocess", JS_NULL);
+        JSValue ob = ns_audio_make_buffer(ctx, (uint32_t)(outs ? outs : 1),
+                                          (uint32_t)size, rate);
+        ns_bind_fn(ctx, ob, "getChannelData", ns_audio_buffer_getChannelData, 1);
+        JS_SetPropertyStr(ctx, n, "_rtOut", ob);
+        JSValue ib = ns_audio_make_buffer(ctx, (uint32_t)(ins ? ins : 1),
+                                          (uint32_t)size, rate);
+        ns_bind_fn(ctx, ib, "getChannelData", ns_audio_buffer_getChannelData, 1);
+        JS_SetPropertyStr(ctx, n, "_rtIn", ib);
     }
     return n;
 }
