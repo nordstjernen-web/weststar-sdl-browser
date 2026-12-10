@@ -398,20 +398,23 @@ ns_gl_context_create(void)
         return NULL;
     }
 
-    EGLContext context = EGL_NO_CONTEXT;
-    for (EGLint major = 3; major >= 2 && context == EGL_NO_CONTEXT; major--) {
-        EGLint ra[] = {
-            EGL_CONTEXT_MAJOR_VERSION, major,
-            EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT, EGL_TRUE,
-            EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT,
-                EGL_LOSE_CONTEXT_ON_RESET_EXT,
-            EGL_NONE,
-        };
-        context = eglCreateContext(d, config, EGL_NO_CONTEXT, ra);
-    }
+    /* OpenGL ES 3 only. WebGL 1 is drawn with it too (src/webgl.c clears,
+     * resolves and reads back with glClearBuffer, glDrawBuffers and
+     * glBlitFramebuffer), and libepoxy aborts the browser on a call the
+     * context lacks, so an ES 2 context is worse than none: getContext()
+     * returns null on a GPU that stops at ES 2. */
+    const EGLint ra[] = {
+        EGL_CONTEXT_MAJOR_VERSION, 3,
+        EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT, EGL_TRUE,
+        EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT,
+            EGL_LOSE_CONTEXT_ON_RESET_EXT,
+        EGL_NONE,
+    };
+    EGLContext context = eglCreateContext(d, config, EGL_NO_CONTEXT, ra);
     if (context == EGL_NO_CONTEXT) {
-        g_message("WebGL: the EGL driver refused a robust-access context, "
-                  "so no WebGL context is created");
+        g_message("WebGL: the EGL driver gave no OpenGL ES 3 context with "
+                  "robust access (a GPU that stops at OpenGL ES 2, or a "
+                  "driver without robustness), so no WebGL context is created");
         return NULL;
     }
 
