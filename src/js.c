@@ -59781,6 +59781,12 @@ ns_js_eval_bytecode_cached_in(JSContext *ctx, const char *top_url,
         JS_FreeValue(ctx, JS_GetException(ctx));
         return FALSE;
     }
+    /* The same URL and source loaded earlier as a module is cached under the
+     * same key; an unresolved module must not be evaluated as a script. */
+    if (JS_VALUE_GET_TAG(fn) != JS_TAG_FUNCTION_BYTECODE) {
+        JS_FreeValue(ctx, fn);
+        return FALSE;
+    }
     /* The browser's own script read back from the cache. */
     if (ns_js_own_script_name(name))
         JS_MarkEmbedderScript(ctx, fn);
