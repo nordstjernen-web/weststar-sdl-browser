@@ -38,6 +38,15 @@ sudo zypper install gcc git pkgconf meson ninja SDL3-devel \
     dav1d-devel libvpx-devel libopus-devel
 ```
 
+Alpine Linux (edge, or a release with SDL3):
+
+```sh
+sudo apk add build-base git pkgconf meson sdl3-dev curl-dev \
+    openssl-dev harfbuzz-dev fribidi-dev fontconfig-dev \
+    freetype-dev sqlite-dev libseccomp-dev zlib-dev linux-headers \
+    dav1d-dev libvpx-dev opus-dev
+```
+
 `libseccomp` is required on Linux — `meson setup` fails without it.
 So are libdav1d, libvpx and libopus, which decode streamed video and
 its sound (YouTube's AV1 and VP9 with Opus): a Linux build without one
@@ -605,6 +614,25 @@ each release file installs and starts.
 | `speedometer-bench.sh`, `speedometer4-bench.sh`, `sample-profile.sh` | Benchmarks and a sampling profiler. |
 | `gen-architecture.py`, `gen-badge.sh`, `gen-windows-icon.py` | Regenerate the architecture diagram, the badge and the Windows icon. |
 | `embed-text.py`, `verify-polyfills.js` | Build helpers: embed a file as a C array where the compiler lacks C23 `#embed` (before GCC 15 and Clang 19; newer compilers read the files directly through `src/embedded/embed.h.in`), and the polyfill smoke test meson runs under `qjs`. |
+
+## Alpine Linux package
+
+[`packaging/alpine/APKBUILD`](../packaging/alpine/APKBUILD) is the build
+recipe proposed to Alpine Linux's aports as `testing/weststar-browser`.
+It builds a release tarball against Alpine's libraries, for x86-64 and
+64-bit Arm, the CPUs WAMR's call stubs cover. `abuild` builds without
+network access, so the four subprojects a default build fetches (lexbor,
+quickjs-ng, WAMR and Wuffs) are listed as sources at the revisions the
+wraps pin, and put where meson looks for them with their overlays and
+patches applied; the recipe stops if a wrap no longer names the revision
+it expects. PDF.js is left out, as its wrap would be downloaded, and so
+is H.264. To build it, copy the file into `testing/weststar-browser/` of
+an aports checkout and run `abuild -r` there.
+
+For a new release, set `pkgver`, set `_lexborrev` and `_quickjsrev` to
+the revisions in `subprojects/lexbor.wrap` and
+`subprojects/quickjs-ng.wrap` at that tag (and `_wamrver` and
+`_wuffsver` likewise), and run `abuild checksum`.
 
 ## Releasing
 
