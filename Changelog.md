@@ -4,6 +4,9 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* `packaging/alpine/APKBUILD` is the build recipe proposed to Alpine
+  Linux (`testing/weststar-browser`), and docs/building.md lists the
+  packages to build on Alpine.
 * Weststar has no tests, by policy, as in Northstar. The unit tests of
   the rasterizer, nscore, nstext, nsfc, the SDL layer and the Public
   Suffix List are gone with their reference images and the gfx

@@ -1,0 +1,119 @@
+# Contributor: Andreas Røsdal <andreas.rosdal@gmail.com>
+# Maintainer: Andreas Røsdal <andreas.rosdal@gmail.com>
+pkgname=weststar-browser
+pkgver=1.0.2
+pkgrel=0
+pkgdesc="Web browser written in C, built on SDL"
+url="https://github.com/nordstjernen-web/weststar-sdl-browser"
+# WebAssembly (WAMR) has call stubs only for these.
+arch="x86_64 aarch64"
+license="GPL-3.0-or-later AND LGPL-2.0-or-later AND Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND MIT AND MPL-2.0 AND CC0-1.0 AND Unicode-3.0"
+depends="ca-certificates"
+makedepends="
+	brotli-dev
+	curl-dev
+	dav1d-dev
+	enchant2-dev
+	fontconfig-dev
+	freetype-dev
+	fribidi-dev
+	glslang-dev
+	harfbuzz-dev
+	libavif-dev
+	libepoxy-dev
+	libseccomp-dev
+	libthai-dev
+	libvorbis-dev
+	libvpx-dev
+	linux-headers
+	meson
+	openssl-dev
+	opus-dev
+	opusfile-dev
+	python3
+	sdl3-dev
+	sqlite-dev
+	zlib-dev
+	zstd-dev
+	"
+_lexborrev=7f9812fcc76f8ee5808ce452cfbed46521b70fc9
+_quickjsrev=6ec23107805f2bec02cd06d70eceee037c6095b9
+_wamrver=2.4.6
+_wuffsver=0.4.0-alpha.12
+source="$pkgname-$pkgver.tar.gz::https://github.com/nordstjernen-web/weststar-sdl-browser/archive/refs/tags/$pkgver.tar.gz
+	lexbor-$_lexborrev.tar.gz::https://github.com/lexbor/lexbor/archive/$_lexborrev.tar.gz
+	quickjs-ng-$_quickjsrev.tar.gz::https://github.com/quickjs-ng/quickjs/archive/$_quickjsrev.tar.gz
+	wasm-micro-runtime-WAMR-$_wamrver.tar.gz::https://github.com/bytecodealliance/wasm-micro-runtime/archive/refs/tags/WAMR-$_wamrver.tar.gz
+	wuffs-$_wuffsver.tar.gz::https://github.com/google/wuffs/archive/refs/tags/v$_wuffsver.tar.gz
+	"
+builddir="$srcdir/weststar-sdl-browser-$pkgver"
+# No test suite upstream — behaviour is verified by running the browser.
+options="!check"
+
+# Put a pinned subproject where meson looks for it, with what its wrap
+# would have applied on download: the patch_directory overlay, then the
+# diff_files patches.
+_add_subproject() {
+	local name="$1" pin="$2" src="$3" wrap="subprojects/$1.wrap" dir overlay p
+	grep -Fq "$pin" "$wrap" || die "$wrap is not pinned to $pin"
+	dir=$(sed -n 's/^directory *= *//p' "$wrap")
+	dir="subprojects/${dir:-$name}"
+	mv "$srcdir/$src" "$dir"
+	overlay=$(sed -n 's/^patch_directory *= *//p' "$wrap")
+	if [ -n "$overlay" ]; then
+		cp -a "subprojects/packagefiles/$overlay/." "$dir"
+	fi
+	for p in $(sed -n 's/^diff_files *= *//p' "$wrap" | tr ',' ' '); do
+		msg "$name: applying $p"
+		patch -d "$dir" -p1 -i "$builddir/subprojects/packagefiles/$p"
+	done
+}
+
+prepare() {
+	default_prepare
+	# Upstream fetches lexbor, quickjs-ng, WAMR and Wuffs through meson
+	# wraps at pinned revisions; put those in place so the build runs
+	# offline.
+	_add_subproject lexbor $_lexborrev lexbor-$_lexborrev
+	_add_subproject quickjs-ng $_quickjsrev quickjs-$_quickjsrev
+	_add_subproject wamr WAMR-$_wamrver wasm-micro-runtime-WAMR-$_wamrver
+	_add_subproject wuffs v$_wuffsver wuffs-$_wuffsver
+}
+
+build() {
+	# Always build the pinned lexbor and quickjs-ng, never a system copy:
+	# the lexbor pin is newer than its last release, and quickjs-ng carries
+	# patches the browser's security checks depend on. H.264 stays off:
+	# only Cisco's prebuilt OpenH264 binaries carry its patent licence.
+	# PDF.js is a wrap that meson would have to download.
+	abuild-meson \
+		--force-fallback-for=lexbor,quickjs-ng \
+		-Dbuild_date="$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d)" \
+		-Dsdl=sdl3 \
+		-Daudio=enabled \
+		-Davif=enabled \
+		-Dav1=enabled \
+		-Dvp9=enabled \
+		-Dh264=disabled \
+		-Dfontconfig=enabled \
+		-Dspellcheck=enabled \
+		-Dpdfjs=disabled \
+		-Dwasm=enabled \
+		-Dwebgl=enabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild --skip-subprojects -C output
+	# A generic alternatives name that other browsers may also claim.
+	rm "$pkgdir"/usr/bin/open-internet-browser
+}
+
+sha512sums="
+9612971f9bf2adce871399df5ae844bb0101ab8b7ca5f110801be635cbb9314a1a90b65249086d6a91a00e4b46872ce48461baee5df2edbcd5be9a11a35c730e  weststar-browser-1.0.2.tar.gz
+ce9f34d645c2133a9e59302266651626f858420078d1e7e33904e4397ac1f3a1bb4ee03d8e75392647551075ee91287db881efe834e9a988988c2fec2a6133b5  lexbor-7f9812fcc76f8ee5808ce452cfbed46521b70fc9.tar.gz
+cd819bed84d01e82a0c2a6625657d7110c81d4430ee31cb3822611c483de485262788096218ad2f6dad7f1991274e79e72d4aa79336ca6da03e0c15536f385c4  quickjs-ng-6ec23107805f2bec02cd06d70eceee037c6095b9.tar.gz
+8737b3e92fccb2fab9384485a76f4b8994bcba47ce0452545a6b8205b2d3cd3f8a2869c81fa03a2e1fabcb534838fc4ce937087746b112e48b1ef6386c388dfd  wasm-micro-runtime-WAMR-2.4.6.tar.gz
+8349ab42d0e012365e9dc1e3d2cfafdaf418b52c3d08dc715fdafe93bffa12ec110876a47d7d6c8f24c113d7b3773da7b2f2ee00bedf5428332264984f4465bd  wuffs-0.4.0-alpha.12.tar.gz
+"
