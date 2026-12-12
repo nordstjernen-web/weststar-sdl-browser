@@ -4,6 +4,9 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* Security: compiling a regular expression no longer writes outside its
+  bytecode buffer when memory runs out part-way through an alternation
+  or a `v`-flag class string list. From Nordstjernen.
 * JavaScript: `Date.parse` and `new Date(string)` read a narrow or
   non-breaking space as a space, as Chrome does. `toLocaleString` writes
   such spaces, so a date a page had formatted itself parsed as invalid;

@@ -55,6 +55,9 @@ the linear memory's address into a new buffer that nothing detaches when the
 memory grows or its instance is freed, and any other length calls the
 missing free function. quickjs-ng takes the same fix as
 `quickjs-ng-external-buffer-transfer.patch`.
+`quickjs-regexp-backpatch-oom.patch`: the regexp compiler checks its
+bytecode buffer for an allocation failure before it back-patches a jump
+offset, as quickjs-ng does; unpatched, it wrote outside the buffer.
 `quickjs-date-parse-unicode-space.patch`: `Date.parse` reads every white
 space character as a space, as V8 does. `toLocaleString` puts U+202F and
 U+00A0 in dates; upstream turned them into `x`, so such a string did not
