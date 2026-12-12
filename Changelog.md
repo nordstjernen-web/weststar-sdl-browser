@@ -4,6 +4,10 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* Security: an SVG animation value that contains the control character
+  U+0001 is no longer interpolated as numbers. The animation code uses
+  that byte to mark where each number goes, so such a value made it read
+  past the end of its list of numbers. From Nordstjernen.
 * `packaging/alpine/APKBUILD` is the build recipe proposed to Alpine
   Linux (`testing/weststar-browser`), and docs/building.md lists the
   packages to build on Alpine.
