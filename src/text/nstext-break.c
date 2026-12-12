@@ -2422,21 +2422,42 @@ static int
 attr_range_to_pos (const char *text, int length, int offset, unsigned start, unsigned end,
                    int log_attrs_len, int *start_pos, int *end_pos)
 {
-  if ((long) start >= (long) offset + length || (long) end <= (long) offset)
+  if ((long long) start >= (long long) offset + length || (long long) end <= (long long) offset)
     return FALSE;
   if ((int) start < offset || start == (unsigned) -1)
     *start_pos = 0;
   else
     *start_pos = nt_utf8_pointer_to_offset (text, text + start - offset);
-  if (end == (unsigned) -1 || (long) end >= (long) offset + length)
+  if (end == (unsigned) -1 || (long long) end >= (long long) offset + length)
     *end_pos = log_attrs_len;
   else
     *end_pos = nt_utf8_pointer_to_offset (text, text + end - offset);
   return TRUE;
 }
 
+static int
+keep_all_letter (nt_unichar c)
+{
+  switch ((int) nt_unichar_break_type (c))
+    {
+    case NT_LB_IDEOGRAPHIC:
+    case NT_LB_HANGUL_L_JAMO:
+    case NT_LB_HANGUL_V_JAMO:
+    case NT_LB_HANGUL_T_JAMO:
+    case NT_LB_HANGUL_LV_SYLLABLE:
+    case NT_LB_HANGUL_LVT_SYLLABLE:
+    case NT_LB_CONDITIONAL_JAPANESE_STARTER:
+    case NT_LB_ALPHABETIC:
+    case NT_LB_NUMERIC:
+      return TRUE;
+    default:
+      return FALSE;
+    }
+}
+
 /* allow_breaks=false keeps only the mandatory breaks; insert_hyphens=false
- * drops the hyphens a break would insert, as Pango's attr_break. */
+ * drops the hyphens a break would insert, as Pango's attr_break.
+ * allow_breaks=NS_PANGO_BREAKS_KEEP_ALL drops the breaks between letters. */
 void
 nt_attr_break (const char *text, int length, const NsPangoAttrList *attrs, int offset,
                NsPangoLogAttr *log_attrs, int log_attrs_len)
@@ -2484,6 +2505,35 @@ nt_attr_break (const char *text, int length, const NsPangoAttrList *attrs, int o
               log_attrs[pos].is_char_break = FALSE;
               if (!log_attrs[pos].is_mandatory_break)
                 log_attrs[pos].is_line_break = FALSE;
+            }
+          tailored = TRUE;
+        }
+      else if (a->base.type == NT_ATTR_ALLOW_BREAKS &&
+               a->v.i == NS_PANGO_BREAKS_KEEP_ALL)
+        {
+          const char *p;
+          nt_unichar prev;
+
+          if (!attr_range_to_pos (text, length, offset, a->base.start_index, a->base.end_index,
+                                  log_attrs_len, &start_pos, &end_pos))
+            continue;
+          pos = start_pos > 1 ? start_pos : 1;
+          p = nt_utf8_offset_to_pointer (text, pos - 1);
+          if (p >= text + length)
+            continue;
+          prev = nt_utf8_get_char (p);
+          for (; pos < end_pos && pos < log_attrs_len; pos++)
+            {
+              nt_unichar cur;
+
+              p = nt_utf8_next_char (p);
+              if (p >= text + length)
+                break;
+              cur = nt_utf8_get_char (p);
+              if (log_attrs[pos].is_line_break && !log_attrs[pos].is_mandatory_break &&
+                  keep_all_letter (prev) && keep_all_letter (cur))
+                log_attrs[pos].is_line_break = FALSE;
+              prev = cur;
             }
           tailored = TRUE;
         }

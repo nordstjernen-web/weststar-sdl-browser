@@ -4,6 +4,10 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* `word-break: keep-all` is supported: Korean, Japanese and Chinese text
+  no longer breaks in the middle of a word, only at spaces and
+  punctuation, and a `min-content` box is as wide as its longest word.
+  From Nordstjernen.
 * Security: an `EventSource` follows a redirect from another origin only
   when the redirect response passes the CORS check, and after such a hop
   it sends `Origin: null`, as fetch does. Before, a server on another

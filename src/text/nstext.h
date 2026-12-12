@@ -247,6 +247,10 @@ NsPangoAttribute *ns_pango_attr_letter_spacing_new (int letter_spacing);
 NsPangoAttribute *ns_pango_attr_word_spacing_new   (int word_spacing);
 NsPangoAttribute *ns_pango_attr_shape_new          (const NsPangoRectangle *ink_rect,
                                                     const NsPangoRectangle *logical_rect);
+/* A value for ns_pango_attr_allow_breaks_new that removes the line breaks
+ * between two letters or digits of the range, CJK ones included, as CSS
+ * word-break: keep-all. */
+#define NS_PANGO_BREAKS_KEEP_ALL 4
 NsPangoAttribute *ns_pango_attr_allow_breaks_new   (int allow_breaks);
 NsPangoAttribute *ns_pango_attr_insert_hyphens_new (int insert_hyphens);
 void              ns_pango_attribute_destroy       (NsPangoAttribute *attr);
