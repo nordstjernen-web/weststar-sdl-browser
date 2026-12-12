@@ -5790,6 +5790,7 @@ inline_layout_apply_attrs(NsPangoLayout *layout, const ns_box *box,
     NsPangoAttrList *i18n = ns_pango_attr_list_new();
     ns_paint_apply_i18n(layout, i18n, box);
     ns_paint_apply_font_features(i18n, parent_style, 0, G_MAXUINT);
+    ns_paint_apply_keep_all(i18n, box, parent_style);
     ns_inline_apply_atomic_shapes(i18n, box);
     apply_inline_spacing(i18n, parent_style, box->text);
     apply_inline_layout_attrs(i18n, box);
@@ -6817,6 +6818,7 @@ inline_box_fragment_layout(const ns_box *box, double content_width,
     NsPangoAttrList *i18n = ns_pango_attr_list_new();
     ns_paint_apply_i18n(layout, i18n, box);
     ns_paint_apply_font_features(i18n, parent_style, 0, G_MAXUINT);
+    ns_paint_apply_keep_all(i18n, box, parent_style);
     apply_inline_spacing(i18n, parent_style, box->text);
     apply_inline_layout_attrs(i18n, box);
     ns_inline_layout_set_attrs(layout, i18n, box);
@@ -16432,7 +16434,29 @@ sticky_inset(const ns_css_value *v, double basis, gboolean *set, double *out)
     *set = isfinite(*out);
 }
 
-/* Sticky-position shift within a scrollport, limited by the parent's content box. */
+static gboolean
+box_is_table_part(const ns_box *b)
+{
+    if (b->kind == NS_BOX_TABLE_ROW || b->kind == NS_BOX_TABLE_CELL)
+        return TRUE;
+    return b->dom && (ns_node_is_tag(b->dom, NS_TAG_THEAD) ||
+                      ns_node_is_tag(b->dom, NS_TAG_TBODY) ||
+                      ns_node_is_tag(b->dom, NS_TAG_TFOOT));
+}
+
+/* The box a sticky box sticks within: its parent, or for a table cell, row
+ * or row group the table that holds it. */
+static const ns_box *
+sticky_containing_box(const ns_box *b)
+{
+    const ns_box *p = b->parent;
+    if (!box_is_table_part(b)) return p;
+    while (p && p->parent && box_is_table_part(p))
+        p = p->parent;
+    return p;
+}
+
+/* Sticky-position shift within a scrollport, limited by the containing box's content box. */
 static void
 ns_box_sticky_offset_in(const ns_box *b, double sp_x0, double sp_y0,
                         double sp_x1, double sp_y1,
@@ -16452,7 +16476,7 @@ ns_box_sticky_offset_in(const ns_box *b, double sp_x0, double sp_y0,
                    b->content_width +
                    b->padding.right + b->border.right + b->margin.right;
     double cb_top, cb_bot, cb_left, cb_right;
-    const ns_box *p = b->parent;
+    const ns_box *p = sticky_containing_box(b);
     if (p) {
         cb_left = p->x + p->margin.left + p->border.left + p->padding.left;
         cb_top  = p->y + p->margin.top  + p->border.top  + p->padding.top;

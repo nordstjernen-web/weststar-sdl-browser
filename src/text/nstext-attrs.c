@@ -524,7 +524,11 @@ NsPangoAttribute *ns_pango_attr_letter_spacing_new (int letter_spacing)
 NsPangoAttribute *ns_pango_attr_word_spacing_new (int word_spacing)
 { return attr_int (NT_ATTR_WORD_SPACING, word_spacing); }
 NsPangoAttribute *ns_pango_attr_allow_breaks_new (int allow_breaks)
-{ return attr_int (NT_ATTR_ALLOW_BREAKS, allow_breaks != 0); }
+{
+  return attr_int (NT_ATTR_ALLOW_BREAKS,
+                   allow_breaks == NS_PANGO_BREAKS_KEEP_ALL ? allow_breaks
+                                                            : allow_breaks != 0);
+}
 NsPangoAttribute *ns_pango_attr_insert_hyphens_new (int insert_hyphens)
 { return attr_int (NT_ATTR_INSERT_HYPHENS, insert_hyphens != 0); }
 
