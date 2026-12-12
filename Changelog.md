@@ -4,6 +4,11 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* JavaScript: `Date.parse` and `new Date(string)` read a narrow or
+  non-breaking space as a space, as Chrome does. `toLocaleString` writes
+  such spaces, so a date a page had formatted itself parsed as invalid;
+  foxnews.com retries until it parses and kept a CPU core busy. From
+  Nordstjernen.
 * Security: a WebAssembly module instantiated at the same time on two
   threads, by a page and a worker it was posted to, has its imports
   linked once. Both threads could link it, and the second freed the
