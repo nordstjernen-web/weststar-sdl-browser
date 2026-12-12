@@ -4,6 +4,11 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* Tables: a header or data cell with `position: sticky` sticks for the
+  whole height of its table, as in Chrome. It was held inside its own
+  row, so `th { position: sticky; top: 0 }`, the usual way to keep a
+  table's header in view, scrolled away with the rows. A sticky row
+  also sticks within its table. From Nordstjernen.
 * IndexedDB: databases open when the profile path goes through a
   symbolic link, such as a linked home directory or `XDG_DATA_HOME`, or
   a profile under macOS's `/tmp`. Every `indexedDB.open()` failed there
