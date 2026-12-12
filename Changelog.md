@@ -4,6 +4,11 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* IndexedDB: databases open when the profile path goes through a
+  symbolic link, such as a linked home directory or `XDG_DATA_HOME`, or
+  a profile under macOS's `/tmp`. Every `indexedDB.open()` failed there
+  with an UnknownError. A link in place of the database file itself is
+  still refused. From Nordstjernen.
 * DOM: a `NodeIterator` steps back when its current node is moved away
   with `replaceChildren()`, `insertAdjacentElement()` or
   `document.adoptNode()`, as it already did for `appendChild()`,
