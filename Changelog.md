@@ -4,6 +4,13 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* DOM: a `NodeIterator` steps back when its current node is moved away
+  with `replaceChildren()`, `insertAdjacentElement()` or
+  `document.adoptNode()`, as it already did for `appendChild()`,
+  `remove()` and the rest. It kept pointing at the moved node and
+  returned it from every `nextNode()`, so a page walking one tree while
+  moving its nodes never finished; switching to AI Mode on google.com
+  hung this way in Nordstjernen. From Nordstjernen.
 * Security: the Content-Security-Policy directive `script-src-attr` is
   honoured. It was ignored, so a policy that allows inline scripts but
   sets `script-src-attr 'none'` still ran `onclick` and other inline
