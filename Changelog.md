@@ -4,6 +4,10 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* Security: WebGL texture uploads compute their buffer sizes with
+  overflow checks. On 32-bit builds a very large `ImageData` or flipped
+  upload could wrap the size and copy past a too-small buffer. From
+  Nordstjernen.
 * Security: `fetch()` rejects a method that is not an HTTP token, as
   `XMLHttpRequest.open` already did. Only CR and LF were removed, so a
   method with spaces could put a forged request line on the wire.
