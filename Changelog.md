@@ -4,6 +4,11 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* Security: an `EventSource` follows a redirect from another origin only
+  when the redirect response passes the CORS check, and after such a hop
+  it sends `Origin: null`, as fetch does. Before, a server on another
+  origin could redirect the stream back to the page's own origin and it
+  was opened as a same-origin one. From Nordstjernen.
 * Tables: a header or data cell with `position: sticky` sticks for the
   whole height of its table, as in Chrome. It was held inside its own
   row, so `th { position: sticky; top: 0 }`, the usual way to keep a
