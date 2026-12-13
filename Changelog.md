@@ -4,6 +4,16 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* WebGL on Linux works on a GPU that stops at OpenGL ES 2, such as the
+  Intel Ironlake of a ThinkPad X201: where the GPU's driver gives no
+  OpenGL ES 3 context, WebGL is drawn by Mesa's software rasterizer
+  instead of `getContext("webgl")` returning null. `NS_WEBGL_SOFTWARE=1`
+  uses the software rasterizer for one run on any GPU.
+* A build without WebGL (no libepoxy or glslang) defines
+  `WebGLRenderingContext` and the other WebGL interface objects, and
+  says on the terminal why `getContext("webgl")` returns null. An
+  Emscripten page tests `ctx instanceof WebGLRenderingContext` and
+  stopped there with a ReferenceError and a black canvas.
 * `word-break: keep-all` is supported: Korean, Japanese and Chinese text
   no longer breaks in the middle of a word, only at spaces and
   punctuation, and a `min-content` box is as wide as its longest word.
