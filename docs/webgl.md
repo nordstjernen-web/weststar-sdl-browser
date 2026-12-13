@@ -27,10 +27,16 @@ permission prompt and no per-site setting.
   effect at the next start, because the sandbox is set up for a GPU
   driver, or not, when the browser starts.
 - **Environment.** `NS_NO_WEBGL=1` turns it off for one run.
+  `NS_WEBGL_SOFTWARE=1` draws WebGL with Mesa's software rasterizer
+  instead of the GPU's driver for one run (Linux and the BSDs): a way
+  around a driver that draws wrongly.
 - **Build.** `-Dwebgl=disabled` leaves it out; `-Dwebgl=enabled` makes
   libepoxy and glslang required. With the default `auto`, WebGL is built
-  when both are found. A build without WebGL defines no
-  `WebGLRenderingContext`.
+  when both are found. In a build without WebGL `getContext("webgl")`
+  returns `null` and says why on the terminal. `WebGLRenderingContext`
+  and the other interface objects are still defined, without constants
+  and methods, so that a page's `ctx instanceof WebGLRenderingContext`
+  is false instead of a ReferenceError.
 
 A canvas has one context type for life: after `getContext("2d")`,
 `getContext("webgl")` returns `null`, and the reverse. WebGL is not
@@ -47,8 +53,13 @@ available in workers.
    pbuffer fallback; GLES is requested so GLSL ES shaders (`#version 100`,
    `#version 300 es`) compile natively. It is always created with
    `EGL_EXT_create_context_robustness`; a driver without that extension
-   gets no WebGL context. Nor does a GPU that stops at OpenGL ES 2: the
-   context asked for is OpenGL ES 3, which WebGL 1 is drawn with too. On Windows it is a desktop OpenGL context
+   gets no WebGL context. The context asked for is OpenGL ES 3, which
+   WebGL 1 is drawn with too. Where the GPU's driver cannot give one (an
+   Intel Ironlake stops at OpenGL ES 2), the context is created on Mesa's
+   software rasterizer instead, the EGL device with
+   `EGL_MESA_device_software`: slower, on the CPU, but WebGL 1 and 2
+   work. A line starting with `WebGL:` on the terminal says so, or says
+   why there is no context at all. On Windows it is a desktop OpenGL context
    created through **WGL** on a hidden window, with
    `WGL_ARB_create_context_robustness` when the driver has it and an
    ordinary context when it does not (AMD's driver, for one). On macOS it is a **CGL** context

@@ -267,9 +267,11 @@ ns_gl_context_destroy(ns_gl_context *c)
 
 #define NS_GLCTX_BACKEND_EGL 1
 
+#include <stdlib.h>
 #include <string.h>
 
 #include <epoxy/egl.h>
+#include <epoxy/gl.h>
 
 struct ns_gl_context {
     EGLDisplay display;
@@ -372,15 +374,54 @@ ns_gl_choose_config(EGLDisplay d, EGLConfig *out)
     return eglChooseConfig(d, any_attrs, out, 1, &n) && n >= 1;
 }
 
-ns_gl_context *
-ns_gl_context_create(void)
+/* Mesa's software rasterizer (llvmpipe) as an EGL device: the display WebGL
+ * falls back to when the GPU's own driver gives no OpenGL ES 3 context. */
+static EGLDisplay
+ns_gl_software_display(void)
 {
-    EGLDisplay d = ns_gl_shared_display();
-    if (d == EGL_NO_DISPLAY) return NULL;
-    if (!eglBindAPI(EGL_OPENGL_ES_API)) return NULL;
+    static NsOnce once;
+    static EGLDisplay software = EGL_NO_DISPLAY;
+    if (!ns_once_enter(&once)) return software;
 
+    const char *exts = eglQueryString(EGL_NO_DISPLAY, EGL_EXTENSIONS);
+    PFNEGLGETPLATFORMDISPLAYEXTPROC get_platform_display =
+        (PFNEGLGETPLATFORMDISPLAYEXTPROC)
+            eglGetProcAddress("eglGetPlatformDisplayEXT");
+    PFNEGLQUERYDEVICESEXTPROC query_devices =
+        (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
+    PFNEGLQUERYDEVICESTRINGEXTPROC query_device_string =
+        (PFNEGLQUERYDEVICESTRINGEXTPROC)
+            eglGetProcAddress("eglQueryDeviceStringEXT");
+    EGLDeviceEXT devices[16];
+    EGLint count = 0;
+    if (exts && get_platform_display && query_devices && query_device_string &&
+        strstr(exts, "EGL_EXT_platform_device") &&
+        strstr(exts, "EGL_EXT_device_enumeration") &&
+        strstr(exts, "EGL_EXT_device_query") &&
+        query_devices(G_N_ELEMENTS(devices), devices, &count)) {
+        for (EGLint i = 0; i < count && software == EGL_NO_DISPLAY; i++) {
+            const char *dev_exts = query_device_string(devices[i], EGL_EXTENSIONS);
+            if (dev_exts && strstr(dev_exts, "EGL_MESA_device_software"))
+                software = ns_gl_initialized(get_platform_display(
+                    EGL_PLATFORM_DEVICE_EXT, devices[i], NULL));
+        }
+    }
+    ns_once_leave(&once);
+    return software;
+}
+
+/* Creates the context on one display. On failure *why says what the driver
+ * lacks, and *lacking is TRUE when another driver could do better: FALSE
+ * for a failure of the moment, such as memory. */
+static ns_gl_context *
+ns_gl_context_create_on(EGLDisplay d, const char **why, gboolean *lacking)
+{
+    *lacking = TRUE;
     EGLConfig config;
-    if (!ns_gl_choose_config(d, &config)) return NULL;
+    if (!eglBindAPI(EGL_OPENGL_ES_API) || !ns_gl_choose_config(d, &config)) {
+        *why = "the EGL driver has no RGBA8 OpenGL ES configuration";
+        return NULL;
+    }
 
 #ifndef EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT
 #define EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT 0x30BF
@@ -393,16 +434,14 @@ ns_gl_context_create(void)
 #endif
     const char *egl_exts = eglQueryString(d, EGL_EXTENSIONS);
     if (!egl_exts || !strstr(egl_exts, "EGL_EXT_create_context_robustness")) {
-        g_message("WebGL: the EGL driver lacks EGL_EXT_create_context_robustness, "
-                  "so no WebGL context is created");
+        *why = "the EGL driver lacks EGL_EXT_create_context_robustness";
         return NULL;
     }
 
     /* OpenGL ES 3 only. WebGL 1 is drawn with it too (src/webgl.c clears,
      * resolves and reads back with glClearBuffer, glDrawBuffers and
      * glBlitFramebuffer), and libepoxy aborts the browser on a call the
-     * context lacks, so an ES 2 context is worse than none: getContext()
-     * returns null on a GPU that stops at ES 2. */
+     * context lacks, so an ES 2 context is worse than none. */
     const EGLint ra[] = {
         EGL_CONTEXT_MAJOR_VERSION, 3,
         EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT, EGL_TRUE,
@@ -412,9 +451,10 @@ ns_gl_context_create(void)
     };
     EGLContext context = eglCreateContext(d, config, EGL_NO_CONTEXT, ra);
     if (context == EGL_NO_CONTEXT) {
-        g_message("WebGL: the EGL driver gave no OpenGL ES 3 context with "
-                  "robust access (a GPU that stops at OpenGL ES 2, or a "
-                  "driver without robustness), so no WebGL context is created");
+        *lacking = eglGetError() != EGL_BAD_ALLOC;
+        *why = "the EGL driver gave no OpenGL ES 3 context with robust "
+               "access (a GPU that stops at OpenGL ES 2, or a driver "
+               "without robustness)";
         return NULL;
     }
 
@@ -426,14 +466,81 @@ ns_gl_context_create(void)
             !eglMakeCurrent(d, surface, surface, context)) {
             if (surface != EGL_NO_SURFACE) eglDestroySurface(d, surface);
             eglDestroyContext(d, context);
+            *lacking = FALSE;
+            *why = "the EGL context could not be made current";
             return NULL;
         }
+    }
+
+    /* A driver may hand back less than it was asked for; the version it
+     * reports is what libepoxy goes by. */
+    const char *version = (const char *)glGetString(GL_VERSION);
+    int major = 0;
+    if (version) {
+        const char *digits = strpbrk(version, "0123456789");
+        if (digits) major = atoi(digits);
+    }
+    if (major < 3) {
+        eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        if (surface != EGL_NO_SURFACE) eglDestroySurface(d, surface);
+        eglDestroyContext(d, context);
+        *why = "the driver's context is older than OpenGL ES 3";
+        return NULL;
     }
 
     ns_gl_context *c = g_new0(ns_gl_context, 1);
     c->display = d;
     c->context = context;
     c->surface = surface;
+    return c;
+}
+
+/* The GPU's driver first. Where it cannot give an OpenGL ES 3 context (an
+ * Intel Ironlake stops at ES 2), Mesa's software rasterizer can: slower,
+ * but WebGL works. NS_WEBGL_SOFTWARE=1 goes there directly. Contexts are
+ * created on the engine thread only, so the choice needs no lock. */
+ns_gl_context *
+ns_gl_context_create(void)
+{
+    static gboolean software, chosen;
+    if (!chosen) {
+        const char *force = ns_getenv("NS_WEBGL_SOFTWARE");
+        software = force && *force && strcmp(force, "0") != 0;
+        chosen = TRUE;
+    }
+
+    const char *why = "there is no offscreen EGL display";
+    gboolean lacking = TRUE;
+    if (!software) {
+        EGLDisplay d = ns_gl_shared_display();
+        ns_gl_context *c = d != EGL_NO_DISPLAY
+            ? ns_gl_context_create_on(d, &why, &lacking) : NULL;
+        if (c) return c;
+        if (!lacking) {
+            g_message("WebGL: %s, so no WebGL context is created", why);
+            return NULL;
+        }
+    }
+
+    const char *software_why = "Mesa's software rasterizer is not installed "
+                               "as an EGL device";
+    EGLDisplay sd = ns_gl_software_display();
+    ns_gl_context *c = sd != EGL_NO_DISPLAY
+        ? ns_gl_context_create_on(sd, &software_why, &lacking) : NULL;
+    if (!c) {
+        if (software)
+            g_message("WebGL: no software context (%s), so no WebGL context "
+                      "is created", software_why);
+        else
+            g_message("WebGL: %s. The software fallback failed too: %s. No "
+                      "WebGL context is created", why, software_why);
+        return NULL;
+    }
+    if (!software) {
+        g_message("WebGL: %s; WebGL is drawn by Mesa's software rasterizer "
+                  "instead, which is slower", why);
+        software = TRUE;
+    }
     return c;
 }
 

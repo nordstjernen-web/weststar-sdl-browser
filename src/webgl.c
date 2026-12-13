@@ -7,6 +7,39 @@
 #include "webgl.h"
 #include "js_internal.h"
 
+/* The interface objects are installed in every build: a page tests
+ * `ctx instanceof WebGLRenderingContext` (Emscripten does) before it
+ * looks at what getContext() returned. */
+static const char *const wgl_interface_names[] = {
+    "WebGLObject", "WebGLBuffer", "WebGLFramebuffer", "WebGLProgram",
+    "WebGLRenderbuffer", "WebGLShader", "WebGLTexture", "WebGLQuery",
+    "WebGLSampler", "WebGLSync", "WebGLTransformFeedback",
+    "WebGLVertexArrayObject", "WebGLUniformLocation", "WebGLActiveInfo",
+    "WebGLShaderPrecisionFormat", "WebGLRenderingContext",
+    "WebGL2RenderingContext",
+};
+
+static JSValue
+wgl_illegal_constructor(JSContext *ctx, JSValueConst this_val, int argc,
+                        JSValueConst *argv, int magic)
+{
+    (void)argc; (void)argv;
+    if (JS_IsUndefined(this_val)) return JS_ThrowTypeError(ctx, "Illegal constructor");
+    return JS_ThrowTypeError(ctx, "Failed to construct '%s': Illegal constructor",
+                             wgl_interface_names[magic]);
+}
+
+static JSValue
+wgl_install_one(JSContext *ctx, JSValueConst global, int index, const char *parent,
+                JSValue *proto_out)
+{
+    const char *name = wgl_interface_names[index];
+    JSValue ctor = JS_NewCFunctionMagic(ctx, wgl_illegal_constructor, name, 0,
+                                        JS_CFUNC_constructor_or_func_magic, index);
+    *proto_out = ns_api_interface(ctx, global, name, JS_DupValue(ctx, ctor), parent);
+    return ctor;
+}
+
 #if defined(NS_ENABLE_WEBGL)
 
 #include <stdint.h>
@@ -6584,25 +6617,6 @@ wgl_new_context_object(JSContext *ctx, const ns_node *canvas, int version)
     return obj;
 }
 
-static const char *const wgl_interface_names[] = {
-    "WebGLObject", "WebGLBuffer", "WebGLFramebuffer", "WebGLProgram",
-    "WebGLRenderbuffer", "WebGLShader", "WebGLTexture", "WebGLQuery",
-    "WebGLSampler", "WebGLSync", "WebGLTransformFeedback",
-    "WebGLVertexArrayObject", "WebGLUniformLocation", "WebGLActiveInfo",
-    "WebGLShaderPrecisionFormat", "WebGLRenderingContext",
-    "WebGL2RenderingContext",
-};
-
-static JSValue
-wgl_illegal_constructor(JSContext *ctx, JSValueConst this_val, int argc,
-                        JSValueConst *argv, int magic)
-{
-    (void)argc; (void)argv;
-    if (JS_IsUndefined(this_val)) return JS_ThrowTypeError(ctx, "Illegal constructor");
-    return JS_ThrowTypeError(ctx, "Failed to construct '%s': Illegal constructor",
-                             wgl_interface_names[magic]);
-}
-
 static const struct { int kind; const char *names[3]; } wgl_info_fields[] = {
     { NS_HK_ACTIVEINFO, { "name", "size", "type" } },
     { NS_HK_PRECISION, { "precision", "rangeMax", "rangeMin" } },
@@ -6633,17 +6647,6 @@ wgl_define_info_getters(JSContext *ctx, JSValueConst proto, int iface)
         JS_FreeAtom(ctx, atom);
         g_free(get_name);
     }
-}
-
-static JSValue
-wgl_install_one(JSContext *ctx, JSValueConst global, int index, const char *parent,
-                JSValue *proto_out)
-{
-    const char *name = wgl_interface_names[index];
-    JSValue ctor = JS_NewCFunctionMagic(ctx, wgl_illegal_constructor, name, 0,
-                                        JS_CFUNC_constructor_or_func_magic, index);
-    *proto_out = ns_api_interface(ctx, global, name, JS_DupValue(ctx, ctor), parent);
-    return ctor;
 }
 
 void
@@ -7072,13 +7075,29 @@ ns_webgl_get_context(JSContext *ctx, ns_js *js, JSValueConst canvas_obj,
 {
     (void)ctx; (void)js; (void)canvas_obj; (void)canvas; (void)version;
     (void)attrs;
+    static gboolean said;
+    if (!said) {
+        said = TRUE;
+        g_message("WebGL: this build has no WebGL (-Dwebgl=disabled, or "
+                  "libepoxy or glslang was not found when it was configured), "
+                  "so getContext(\"webgl\") returns null");
+    }
     return JS_NULL;
 }
 
+/* No context can be created, but the interfaces exist, without their
+ * constants and methods: `x instanceof WebGLRenderingContext` is false
+ * instead of a ReferenceError that stops the page's script. */
 void
 ns_webgl_install(JSContext *ctx, JSValueConst global)
 {
-    (void)ctx; (void)global;
+    for (int i = 0; i < (int)G_N_ELEMENTS(wgl_interface_names); i++) {
+        JSValue proto;
+        JS_FreeValue(ctx, wgl_install_one(ctx, global, i,
+                                          i >= 1 && i <= 11 ? "WebGLObject" : NULL,
+                                          &proto));
+        JS_FreeValue(ctx, proto);
+    }
 }
 
 gfx_surface_t *
