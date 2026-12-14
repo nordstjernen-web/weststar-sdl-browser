@@ -20,6 +20,10 @@ addEventListener('message', function (e) {
     parent.postMessage('next', '*');
   } else if (e.data === 'report') {
     note('activeElement, focus in the page', tag(document.activeElement));
+    /* the page has called appendChild and contains on its node by now */
+    setTimeout(function () {
+      note('the page called the appendChild it replaced', pageCalled);
+    }, 200);
   }
 });
 function attempt(name, fn) {
@@ -60,8 +64,11 @@ attempt('own handlers', function () {
     function () { note('own bound native in a promise job', document.body.lastChild === q); },
     function (e) { note('own bound native in a promise job', 'threw ' + e.name); });
 })();
-/* Node.prototype is the page's object.  A replaced method is called by
-   the page with a node of the page as its receiver. */
+/* Node.prototype is the frame's own object, not the page's: the page
+   never calls a method replaced here.  Were it called, it would have a
+   node of the page as its receiver, and what it then tries is reported
+   under names the page does not expect. */
+var pageCalled = false;
 function replaceSharedMethods() {
   var append = Node.prototype.appendChild, done = false;
   var html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
@@ -69,6 +76,7 @@ function replaceSharedMethods() {
     /* isBait: a plain property of the object, which every realm can read */
     if (done || !child || !child.isBait) return append.call(this, child);
     done = true;
+    pageCalled = true;
     Node.prototype.appendChild = append;
     var victim = this;
     attempt('reads a page node handed to its replaced appendChild', function () {
@@ -83,16 +91,16 @@ function replaceSharedMethods() {
       setTimeout(html.set.bind(victim, '<i>from a timer</i>'), 0);
       return 'bound';
     });
-    /* a bound native function that the page calls with its node: the only
-       script on the stack is then the page's */
-    Node.prototype.contains = Function.prototype.call.bind(html.set);
-    setTimeout(function () { delete Node.prototype.contains; }, 300);
     attempt('passes the call on to the method it replaced', function () {
       append.call(victim, child);
       return 'appended';
     });
     return child;
   };
+  /* a bound native function that the page would call with its node, with
+     no script of the frame on the stack */
+  Node.prototype.contains = Function.prototype.call.bind(html.set);
+  setTimeout(function () { delete Node.prototype.contains; }, 300);
 }
 parent.postMessage('ready:cross', '*');
 </script>

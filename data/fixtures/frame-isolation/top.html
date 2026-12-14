@@ -41,12 +41,9 @@ var want = {
   'cross: own bound native in a promise job': 'true',
   'page: own handler attribute': 'true',
   'same: reads a page node handed to its replaced method': 'victim-text',
-  'cross: reads a page node handed to its replaced appendChild': 'threw SecurityError',
-  'cross: sets a handler attribute on that node': 'threw SecurityError',
-  'cross: binds a native function to that node': 'threw SecurityError',
-  'page: calls a native function the frame bound, on its node': 'threw SecurityError',
-  'cross: passes the call on to the method it replaced': 'threw SecurityError',
-  'page: the node after its calls into the methods the frame replaced': '<span>victim-text</span> null',
+  'cross: the page called the appendChild it replaced': 'false',
+  'page: calls contains, which the cross-origin frame replaced with a bound native': 'true',
+  'page: the node after its calls into the methods the frame replaced': '<span>victim-text</span><u id="bait"></u> null',
   'page: a script appended to the same-origin frame element runs in': 'page-title',
   'page: a handler on a node appended to the same-origin frame element runs in': 'page-title',
   'page: a javascript: link appended to the same-origin frame element runs in': 'page-title',
@@ -131,8 +128,9 @@ function next() {
     p.focus();
     p.blur();
     frame('x').contentWindow.postMessage('report', '*');
-    /* DOM methods are shared with every frame, and each frame has
-       replaced one: the page calls them on a node of its own. */
+    /* DOM methods are shared with the frame of the page's origin and not
+       with the frame of another; each has replaced one, and the page
+       calls them on a node of its own. */
     var victim = document.getElementById('victim');
     victim.isVictim = true;
     victim.hasChildNodes();
@@ -141,8 +139,8 @@ function next() {
     bait.isBait = true;
     try { victim.appendChild(bait); } catch (e) {}
     var called;
-    try { victim.contains(victim); called = 'called'; } catch (e) { called = 'threw ' + e.name; }
-    note('page: calls a native function the frame bound, on its node', called);
+    try { called = victim.contains(bait); } catch (e) { called = 'threw ' + e.name; }
+    note('page: calls contains, which the cross-origin frame replaced with a bound native', called);
     setTimeout(function () {
       note('page: the node after its calls into the methods the frame replaced',
            victim.innerHTML + ' ' + victim.getAttribute('onmouseover'));
