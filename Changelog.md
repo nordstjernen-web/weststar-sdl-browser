@@ -18,6 +18,19 @@ Weststar SDL Browser 1.0.3:
   no longer breaks in the middle of a word, only at spaces and
   punctuation, and a `min-content` box is as wide as its longest word.
   From Nordstjernen.
+* Security: a frame of another origin no longer shares JavaScript objects
+  with the page that embeds it. Every frame used to get the page's DOM
+  prototypes, constructors, `Promise` and script polyfills. The page's
+  nodes were already refused to script of another origin, but a
+  cross-origin frame could replace `Node.prototype.appendChild` and have
+  the page run its function, and a page could read a cross-origin frame's
+  `fetch()` responses through `Promise.prototype.then`. A frame of another origin, a frame sandboxed into an opaque
+  origin, and any frame inside one now runs in a realm of its own, with
+  the platform built again on its own context; the page and the frame
+  exchange only `postMessage` data and the restricted cross-origin
+  window view. Frames of the page's own origin are unchanged. Such a
+  frame costs about 20 ms more to set up. From Northstar; the design is
+  Nordstjernen's.
 * Security: an `EventSource` follows a redirect from another origin only
   when the redirect response passes the CORS check, and after such a hop
   it sends `Origin: null`, as fetch does. Before, a server on another
