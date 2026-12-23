@@ -85,6 +85,12 @@ if have_ca_bundle
   ns_embeds += [['ca_bundle.h', ca_bundle_file, 'ns_ca_bundle_pem']]
 endif
 
+# The logo of the about: pages (src/net.c). Compiled in, as a bundle that
+# holds only the executable has no share/icons to read it from.
+ns_embeds += [['logo_gif.h',
+               files('../data/icons/hicolor/scalable/apps/weststar.gif'),
+               'ns_logo_gif']]
+
 # The chrome's SVG icons (src/sdl/icons.c), embedded like any other file,
 # and ns_icons.h, a table over them by name, written at configure time.
 ns_icon_names = [
