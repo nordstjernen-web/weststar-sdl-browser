@@ -17,6 +17,7 @@
 #include "nkui.h"
 #include "pageview.h"
 #include "ui.h"
+#include "keys.h"
 
 #include "audio/audio.h"
 #include "bookmarks.h"
@@ -131,6 +132,12 @@ struct NsWindow {
     SDL_Cursor    *cursor;
     char          *cursor_name;
 
+    char          *preedit;          /* composed in the address or find field */
+    int            preedit_caret;    /* in characters, -1 for its end */
+    struct nk_rect edit_caret;       /* that field's caret, UI units */
+    SDL_Rect       text_area;        /* as last given to SDL */
+    gboolean       text_secret;
+
     GString       *drop_paths;
     gboolean       closing;
 };
@@ -166,6 +173,28 @@ mark_dirty(NsWindow *w)
 {
     w->chrome_dirty = TRUE;
     ns_sdl_wake();
+}
+
+/* Starts text input afresh, which drops what an input method is composing.
+ * SDL is told of a password field, so that no input method offers words. */
+static void
+restart_text_input(NsWindow *w)
+{
+    SDL_StopTextInput(w->win);
+    ns_sdl_start_text_input(w->win, w->text_secret);
+}
+
+/* Before the focus or the caret moves: the text composed so far is left to
+ * the page, or dropped from the address or find field. */
+static void
+end_composition(NsWindow *w)
+{
+    if (!w->preedit && !ns_page_view_composing(w->view))
+        return;
+    g_clear_pointer(&w->preedit, g_free);
+    ns_page_view_end_composition(w->view);
+    restart_text_input(w);
+    mark_dirty(w);
 }
 
 static void
@@ -591,6 +620,7 @@ close_find(NsWindow *w)
 static void
 focus_address(NsWindow *w)
 {
+    end_composition(w);
     w->address_focus_request = TRUE;
     w->menu = MENU_NONE;
     ns_page_view_set_focus(w->view, FALSE);
@@ -789,6 +819,54 @@ icon_button(struct nk_context *ctx, const char *icon, gboolean enabled)
     return enabled && hit;
 }
 
+/* Finds the caret of the text field just built, and draws the text being
+ * composed over the field there: Nuklear's fields know no composition. */
+static void
+build_preedit(NsWindow *w, struct nk_context *ctx, struct nk_rect field,
+              const char *text, int len)
+{
+    const NsUiTheme *t = ns_ui_theme();
+    const struct nk_user_font *font = ctx->style.font;
+    const struct nk_edit_state *e = &ctx->current->edit;
+    gboolean replaces = e->sel_start != e->sel_end;
+    int at = replaces ? MIN(e->sel_start, e->sel_end) : e->cursor;
+    const char *end = text;
+    for (int i = 0; i < at && end < text + len; i++)
+        end = g_utf8_next_char(end);
+    float left = field.x + ctx->style.edit.padding.x + ctx->style.edit.border;
+    float right = field.x + field.w - ctx->style.edit.padding.x;
+    float x = left - (float)e->scrollbar.x +
+              font->width(font->userdata, font->height, text, (int)(end - text));
+    x = CLAMP(x, left, right);
+    float caret_x = x;
+    if (w->preedit) {
+        int bytes = (int)strlen(w->preedit);
+        float width = font->width(font->userdata, font->height, w->preedit, bytes);
+        x = MAX(left, MIN(x, right - width));
+        const char *stop = w->preedit;
+        for (int i = 0; *stop && (w->preedit_caret < 0 || i < w->preedit_caret); i++)
+            stop = g_utf8_next_char(stop);
+        caret_x = x + font->width(font->userdata, font->height, w->preedit,
+                                  (int)(stop - w->preedit));
+        struct nk_command_buffer *canvas = nk_window_get_canvas(ctx);
+        float y = field.y + (field.h - font->height) / 2;
+        struct nk_rect old = canvas->clip;
+        nk_push_scissor(canvas, field);
+        /* A selection goes when the text is committed. */
+        nk_fill_rect(canvas, nk_rect(x, field.y + 2,
+                                     replaces ? right - x : width + 1,
+                                     field.h - 4), 0, nkc(t->field));
+        nk_draw_text(canvas, nk_rect(x, y, width + 1, font->height), w->preedit,
+                     bytes, font, nkc(t->field), nkc(t->text));
+        nk_stroke_line(canvas, x, y + font->height + 1, x + width,
+                       y + font->height + 1, 1, nkc(t->text));
+        nk_stroke_line(canvas, caret_x, y, caret_x, y + font->height, 1,
+                       nkc(t->text));
+        nk_push_scissor(canvas, old);
+    }
+    w->edit_caret = nk_rect(caret_x, field.y, 1, field.h);
+}
+
 static void
 build_toolbar(NsWindow *w, struct nk_context *ctx)
 {
@@ -867,6 +945,8 @@ build_toolbar(NsWindow *w, struct nk_context *ctx)
     w->address[w->address_len] = '\0';
     gboolean was_active = w->address_active;
     w->address_active = (ev & NK_EDIT_ACTIVE) != 0;
+    if (w->address_active && !w->find_active)
+        build_preedit(w, ctx, w->address_rect, w->address, w->address_len);
     if (ev & NK_EDIT_ACTIVATED)
         ns_page_view_set_focus(w->view, FALSE);
     if (ev & NK_EDIT_COMMITED) {
@@ -937,10 +1017,13 @@ build_find(NsWindow *w, struct nk_context *ctx)
         w->find_focus_request = FALSE;
     }
     ctx->style.edit.border_color = nkc(w->find_active ? t->focus : t->field_border);
+    struct nk_rect find_rect = nk_widget_bounds(ctx);
     nk_flags ev = nk_edit_string(ctx, flags, w->find, &w->find_len,
                                  FIND_MAX - 1, nk_filter_default);
     w->find[w->find_len] = '\0';
     w->find_active = (ev & NK_EDIT_ACTIVE) != 0;
+    if (w->find_active)
+        build_preedit(w, ctx, find_rect, w->find, w->find_len);
     if (ev & NK_EDIT_ACTIVATED)
         ns_page_view_set_focus(w->view, FALSE);
     if (strcmp(w->find, w->find_last) != 0) {
@@ -1275,6 +1358,29 @@ feed_nk(NsWindow *w, const SDL_Event *ev)
     mark_dirty(w);
 }
 
+/* Text for the address or find field.  Nuklear takes few bytes of text a
+ * frame, and input methods commit whole phrases. */
+static void
+feed_nk_text(NsWindow *w, const SDL_Event *ev)
+{
+    const char *p = ev->text.text;
+    while (p && *p) {
+        char part[8];
+        int len = (int)(g_utf8_next_char(p) - p);
+        g_strlcpy(part, p, MIN(sizeof part, (gsize)len + 1));
+        SDL_Event one = *ev;
+#ifdef NS_SDL2
+        g_strlcpy(one.text.text, part, sizeof one.text.text);
+#else
+        one.text.text = part;
+#endif
+        feed_nk(w, &one);
+        p += strlen(part);
+        if (*p)
+            build_chrome(w);
+    }
+}
+
 /* Window shortcuts, taken before the chrome or the page sees the key. */
 static gboolean
 shortcut(NsWindow *w, const SDL_KeyboardEvent *k)
@@ -1387,6 +1493,7 @@ window_event(NsWindow *w, const SDL_Event *ev)
         w->needs_present = TRUE;
         return;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
+        end_composition(w);
         w->page_focus_wanted = ns_page_view_has_focus(w->view);
         ns_page_view_set_focus(w->view, FALSE);
         if (w->menu != MENU_NONE) {
@@ -1427,6 +1534,7 @@ window_event(NsWindow *w, const SDL_Event *ev)
             mark_dirty(w);
             return;
         }
+        end_composition(w);
         feed_nk(w, ev);
         if (over_chrome(w, x, y))
             return;
@@ -1459,6 +1567,13 @@ window_event(NsWindow *w, const SDL_Event *ev)
         return;
     }
     case SDL_EVENT_KEY_DOWN:
+        /* While an input method composes text every key is its own. */
+        if (w->preedit)
+            return;
+        if (ns_page_view_composing(w->view)) {
+            ns_page_view_key_down(w->view, &ev->key);
+            return;
+        }
         if (shortcut(w, &ev->key))
             return;
         if (w->address_active || w->find_active || w->menu != MENU_NONE) {
@@ -1475,9 +1590,25 @@ window_event(NsWindow *w, const SDL_Event *ev)
         feed_nk(w, ev);   /* keeps Nuklear's modifier state right */
         ns_page_view_key_up(w->view, &ev->key);
         return;
+    case SDL_EVENT_TEXT_EDITING:
+        if (w->address_active || w->find_active) {
+            g_clear_pointer(&w->preedit, g_free);
+            if (ev->edit.text && *ev->edit.text &&
+                g_utf8_validate(ev->edit.text, -1, NULL)) {
+                w->preedit = g_strdup(ev->edit.text);
+                w->preedit_caret = ev->edit.length > 0
+                    ? ev->edit.start + ev->edit.length : ev->edit.start;
+            }
+            mark_dirty(w);
+            return;
+        }
+        ns_page_view_text_editing(w->view, ev->edit.text, ev->edit.start,
+                                  ev->edit.length);
+        return;
     case SDL_EVENT_TEXT_INPUT:
         if (w->address_active || w->find_active) {
-            feed_nk(w, ev);
+            g_clear_pointer(&w->preedit, g_free);
+            feed_nk_text(w, ev);
             return;
         }
         ns_page_view_text_input(w->view, ev->text.text);
@@ -1662,7 +1793,7 @@ window_new(const char *url, gboolean private_mode, gboolean chromeless_mode)
     ns_page_view_set_private(w->view, private_mode);
     ns_page_view_set_notify(w->view, on_view, w);
     g_app.windows = g_list_append(g_app.windows, w);
-    SDL_StartTextInput(win);
+    ns_sdl_start_text_input(win, FALSE);
     update_geometry(w);
     update_title(w);
     if (url && *url)
@@ -1690,6 +1821,7 @@ window_close(NsWindow *w)
     SDL_DestroyWindow(w->win);
     if (w->drop_paths)
         g_string_free(w->drop_paths, TRUE);
+    g_free(w->preedit);
     g_free(w->ctx_link);
     g_free(w->status);
     g_free(w->status_note);
@@ -1700,11 +1832,37 @@ window_close(NsWindow *w)
         ns_sdl_loop_quit();
 }
 
+/* Tells SDL where the caret is, for the input method's candidate window. */
+static void
+place_text_input(NsWindow *w)
+{
+    double x, y, h;
+    gboolean secret = FALSE;
+    if (w->address_active || w->find_active) {
+        x = w->edit_caret.x * w->ui_scale;
+        y = w->edit_caret.y * w->ui_scale;
+        h = w->edit_caret.h * w->ui_scale;
+    } else if (!ns_page_view_caret(w->view, &x, &y, &h, &secret)) {
+        return;
+    }
+    if (secret != w->text_secret) {
+        w->text_secret = secret;
+        restart_text_input(w);
+    }
+    SDL_Rect r = { (int)(x / w->density), (int)(y / w->density), 1,
+                   MAX(1, (int)(h / w->density)) };
+    if (memcmp(&r, &w->text_area, sizeof r) == 0)
+        return;
+    w->text_area = r;
+    SDL_SetTextInputArea(w->win, &r, 0);
+}
+
 static void
 window_present(NsWindow *w)
 {
     if (w->chrome_dirty || w->nk_open)
         build_chrome(w);
+    place_text_input(w);
     if (!w->needs_present)
         return;
     w->needs_present = FALSE;
@@ -1843,10 +2001,18 @@ ns_sdl_app_run(const char *startup_url, gboolean private_mode,
     setlocale(LC_NUMERIC, "C");
     SDL_SetAppMetadata(NS_BRAND_NAME, NS_VERSION, NS_APP_ID);
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+    /* The browser draws the text being composed, the system its candidates. */
+    SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         g_printerr("weststar: cannot initialize SDL video: %s\n", SDL_GetError());
         return 1;
     }
+#ifndef NS_SDL2
+    /* Not on X11: SDL3 takes the text from XIM there, where IBus does not
+     * tell when it is cancelled.  The input method shows it at the caret. */
+    if (g_strcmp0(SDL_GetCurrentVideoDriver(), "x11") == 0)
+        SDL_ResetHint(SDL_HINT_IME_IMPLEMENTED_UI);
+#endif
     ns_history_init();
     g_app.bookmarks = ns_bookmarks_load();
     const ns_config *cfg = ns_config_get();

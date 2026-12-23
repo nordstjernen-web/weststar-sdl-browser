@@ -179,6 +179,7 @@ struct ns_js {
     int            popover_hiding_count;
     GArray        *attr_element_refs;
     const ns_node *pointer_lock_element;
+    gboolean       composing;
     /* The movement of the pointer-move events sent while the pointer is
      * locked, which do not move the pointer itself. */
     gboolean       lock_move_set;

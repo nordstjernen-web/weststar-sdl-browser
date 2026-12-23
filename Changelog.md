@@ -7,6 +7,17 @@ Weststar SDL Browser 1.0.4:
 * The W logo is back on the start page and the about pages of the release
   builds. It was read from a file the Windows archive and installer do
   not contain; it is now compiled into the browser.
+* Chinese, Japanese and other input methods work better. The candidate
+  list opens at the text cursor, in the page, the address bar and the find
+  bar. With SDL2, and with SDL3 on systems other than X11, the text being
+  composed is shown underlined in the field, and the page gets the
+  composition events; with SDL3 on X11 the input method shows it in its own
+  window.
+* A long phrase from an input method goes into the address and find bars
+  whole. It was cut at 15 bytes, about five Chinese characters.
+* With SDL2, keyboard shortcuts such as Ctrl+C and Ctrl+F work on a
+  Russian or other non-Latin keyboard layout.
+* Settings offers Yandex, Baidu and Yahoo! JAPAN as search engines.
 
 Weststar SDL Browser 1.0.3:
 ===========================

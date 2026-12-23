@@ -199,3 +199,20 @@ ns_sdl_key_types_text(SDL_Keycode key)
         return FALSE;
     return key >= 0x20 && key != 0x7f;
 }
+
+void
+ns_sdl_start_text_input(SDL_Window *window, gboolean secret)
+{
+#ifndef NS_SDL2
+    if (secret) {
+        SDL_PropertiesID props = SDL_CreateProperties();
+        SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                              SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN);
+        SDL_StartTextInputWithProperties(window, props);
+        SDL_DestroyProperties(props);
+        return;
+    }
+#endif
+    (void)secret;
+    SDL_StartTextInput(window);
+}

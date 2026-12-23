@@ -607,6 +607,8 @@ ns_sdl2_Init(Uint32 flags)
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
     /* As SDL3 does: a click that focuses the window is a click too. */
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+    SDL_SetHint("SDL_IME_SHOW_UI", "1");
+    SDL_SetHint("SDL_IME_SUPPORT_EXTENDED_TEXT", "1");
 #ifdef _WIN32
     /* Direct3D 11 where there is one, as SDL3 draws by default; SDL2's
      * own first choice is Direct3D 9, which SDL2 still falls back to
@@ -839,6 +841,8 @@ ns_sdl2_RegisterEvents(int numevents)
 
 /* The file of the last drop event, which SDL2 hands over to be freed. */
 static char *g_drop_data;
+/* The text of the last editing event. */
+static char *g_edit_text;
 
 static Uint32
 window_event_type(Uint8 event)
@@ -877,6 +881,17 @@ pointer_in_window(Uint32 window_id, float *x, float *y)
     *y = (float)(gy - wy);
 }
 
+/* A letter key of a non-Latin layout, such as a Russian one, as its Latin
+ * letter: SDL3 does so too, for the shortcuts. */
+static SDL_Keycode
+latin_letter(SDL_Scancode sc, SDL_Keycode key)
+{
+    if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z && key > 0x24f &&
+        !(key & SDLK_SCANCODE_MASK))
+        return SDLK_a + (int)(sc - SDL_SCANCODE_A);
+    return key;
+}
+
 static void
 translate(const SDL_Event *in, NsSdl2Event *out)
 {
@@ -893,11 +908,28 @@ translate(const SDL_Event *in, NsSdl2Event *out)
     case SDL_KEYUP:
         out->key.windowID = in->key.windowID;
         out->key.scancode = in->key.keysym.scancode;
-        out->key.key = in->key.keysym.sym;
+        out->key.key = latin_letter(in->key.keysym.scancode, in->key.keysym.sym);
         out->key.mod = (SDL_Keymod)in->key.keysym.mod;
         out->key.down = in->key.state == SDL_PRESSED;
         out->key.repeat = in->key.repeat != 0;
         break;
+    case SDL_TEXTEDITING:
+        out->edit.windowID = in->edit.windowID;
+        out->edit.start = in->edit.start;
+        out->edit.length = in->edit.length;
+        g_edit_text = SDL_strdup(in->edit.text);
+        out->edit.text = g_edit_text;
+        break;
+#if SDL_VERSION_ATLEAST(2, 0, 22)
+    case SDL_TEXTEDITING_EXT:
+        out->type = SDL_TEXTEDITING;
+        out->edit.windowID = in->editExt.windowID;
+        out->edit.start = in->editExt.start;
+        out->edit.length = in->editExt.length;
+        g_edit_text = in->editExt.text;
+        out->edit.text = g_edit_text;
+        break;
+#endif
     case SDL_TEXTINPUT:
         out->text.windowID = in->text.windowID;
         SDL_strlcpy(out->text.text, in->text.text, sizeof out->text.text);
@@ -959,6 +991,8 @@ release_last(void)
 {
     SDL_free(g_drop_data);
     g_drop_data = NULL;
+    SDL_free(g_edit_text);
+    g_edit_text = NULL;
 }
 
 bool

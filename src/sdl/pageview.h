@@ -66,6 +66,16 @@ void     ns_page_view_wheel(NsPageView *view, float dx, float dy,
 gboolean ns_page_view_key_down(NsPageView *view, const SDL_KeyboardEvent *key);
 void     ns_page_view_key_up(NsPageView *view, const SDL_KeyboardEvent *key);
 void     ns_page_view_text_input(NsPageView *view, const char *text);
+/* Text an input method is composing, "" when it stops: start and length are
+ * the part it marks, in characters, or -1. */
+void     ns_page_view_text_editing(NsPageView *view, const char *text,
+                                   int start, int length);
+gboolean ns_page_view_composing(NsPageView *view);
+/* Ends the composition; the page keeps the text shown so far. */
+void     ns_page_view_end_composition(NsPageView *view);
+/* The text caret in window pixels; FALSE when no field has it. */
+gboolean ns_page_view_caret(NsPageView *view, double *x, double *y, double *h,
+                            gboolean *secret);
 void     ns_page_view_set_focus(NsPageView *view, gboolean focused);
 gboolean ns_page_view_has_focus(NsPageView *view);
 /* Paths separated by newlines; ownership of paths is taken. */
