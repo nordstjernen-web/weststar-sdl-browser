@@ -1,24 +1,26 @@
+diff --git a/quickjs.c b/quickjs.c
+index 562af47..0c6a774 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -38490,6 +38490,8 @@
-                               flags, scope_idx);
+@@ -39133,6 +39133,8 @@ static int js_ensure_can_compile(JSContext *ctx, const JSCompileInfo *info)
+     return -1;
  }
  
 +static int (*js_eval_string_check)(JSContext *ctx);
 +
- static JSValue JS_EvalObject(JSContext *ctx, JSValueConst this_obj,
-                              JSValueConst val, int flags, int scope_idx)
+ static JSValue js_eval_string(JSContext *ctx, JSValueConst this_obj,
+                               JSValueConst val, int flags, int scope_idx)
  {
-@@ -38499,6 +38501,8 @@
+@@ -39140,6 +39142,8 @@ static JSValue js_eval_string(JSContext *ctx, JSValueConst this_obj,
+     const char *str;
+     size_t len;
  
-     if (!JS_IsString(val))
-         return js_dup(val);
 +    if (js_eval_string_check && !js_eval_string_check(ctx))
 +        return JS_ThrowTypeError(ctx, "refused to evaluate a string as JavaScript");
      str = JS_ToCStringLen(ctx, &len, val);
      if (!str)
          return JS_EXCEPTION;
-@@ -41228,10 +41232,85 @@
+@@ -41933,10 +41937,85 @@ static JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name
      return JS_EXCEPTION;
  }
  
@@ -96,26 +98,27 @@
  static JSValue js_global_eval(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
  {
+-    return JS_EvalObject(ctx, ctx->global_obj, argv[0], JS_EVAL_TYPE_INDIRECT, -1);
 +    JSContext *compile_realm = js_cross_realm_compile_target(ctx);
 +    if (!compile_realm)
 +        return JS_EXCEPTION;
--    return JS_EvalObject(ctx, ctx->global_obj, argv[0], JS_EVAL_TYPE_INDIRECT, -1);
 +    return JS_EvalObject(compile_realm, compile_realm->global_obj, argv[0],
 +                         JS_EVAL_TYPE_INDIRECT, -1);
  }
  
  static JSValue js_global_isNaN(JSContext *ctx, JSValueConst this_val,
-@@ -42574,6 +42653,13 @@
-     JSValue s, proto, obj = JS_UNDEFINED;
+@@ -43283,6 +43362,14 @@ static JSValue js_function_constructor(JSContext *ctx, JSValueConst new_target,
      StringBuffer b_s, *b = &b_s;
+     JSCompileInfo info;
+     JSString *p;
 +    JSContext *compile_realm;
- 
++
 +    compile_realm = js_cross_realm_compile_target(ctx);
 +    if (!compile_realm)
 +        return JS_EXCEPTION;
 +    if (compile_realm != ctx)
 +        return js_function_constructor(compile_realm, JS_UNDEFINED,
 +                                       argc, argv, magic);
-     string_buffer_init(ctx, b, 0);
-     string_buffer_putc8(b, '(');
  
+     // the last element is the body, the others are the parameters
+     n = max_int(argc, 1);

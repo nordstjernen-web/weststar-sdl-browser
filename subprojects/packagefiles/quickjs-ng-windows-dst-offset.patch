@@ -1,8 +1,10 @@
+diff --git a/quickjs.c b/quickjs.c
+index 5668ded..28a2e57 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -49793,14 +49793,25 @@
+@@ -50292,14 +50292,25 @@ static int64_t js_monotonic_ns(JSRuntime *rt)
     between UTC time and local time 'd' in minutes */
- static int getTimezoneOffset(int64_t time) {
+ static int os_timezone_offset(int64_t time) {
  #if defined(_WIN32)
 -    DWORD r;
 -    TIME_ZONE_INFORMATION t;

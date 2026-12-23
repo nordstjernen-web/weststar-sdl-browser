@@ -1,6 +1,8 @@
+diff --git a/quickjs.c b/quickjs.c
+index 28a2e57..38ff8df 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -378,6 +378,8 @@
+@@ -378,6 +378,8 @@ struct JSRuntime {
      bool in_free;
  
      struct JSStackFrame *current_stack_frame;
@@ -9,17 +11,17 @@
  
      JSInterruptHandler *interrupt_handler;
      void *interrupt_opaque;
-@@ -872,7 +874,8 @@
-     uint8_t super_allowed : 1;
+@@ -881,7 +883,8 @@ typedef struct JSFunctionBytecode {
      uint8_t arguments_allowed : 1;
      uint8_t backtrace_barrier : 1; /* stop backtrace on this function */
--    /* XXX: 5 bits available */
+     uint8_t read_only_bytecode : 1; // byte_code_buf points into caller's buffer
+-    /* XXX: 4 bits available */
 +    uint8_t is_embedder_script : 1; /* see JS_MarkEmbedderScript() */
-+    /* XXX: 4 bits available */
++    /* XXX: 3 bits available */
      uint8_t *byte_code_buf; /* (self pointer) */
      int byte_code_len;
      JSAtom func_name;
-@@ -899,10 +902,20 @@
+@@ -908,10 +911,20 @@ typedef struct JSFunctionBytecode {
  typedef struct JSBoundFunction {
      JSValue func_obj;
      JSValue this_val;
@@ -40,7 +42,7 @@
  typedef enum JSIteratorKindEnum {
      JS_ITERATOR_KIND_KEY,
      JS_ITERATOR_KIND_VALUE,
-@@ -1285,6 +1298,10 @@
+@@ -1328,6 +1341,10 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
  static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
                                        JSValueConst this_obj,
                                        int argc, JSValueConst *argv, int flags);
@@ -51,7 +53,7 @@
  static JSValue JS_CallInternal(JSContext *ctx, JSValueConst func_obj,
                                 JSValueConst this_obj, JSValueConst new_target,
                                 int argc, JSValueConst *argv, int flags);
-@@ -6817,6 +6834,9 @@
+@@ -6970,6 +6987,9 @@ static JSValue js_call_c_function_data(JSContext *ctx, JSValueConst func_obj,
      s = JS_GetOpaque(func_obj, JS_CLASS_C_FUNCTION_DATA);
      if (!s)
          return JS_EXCEPTION; // can't really happen
@@ -61,7 +63,7 @@
      arg_buf = argv;
      arg_count = s->length;
      if (unlikely(argc < arg_count)) {
-@@ -7218,6 +7238,8 @@
+@@ -7371,6 +7391,8 @@ static void js_bound_function_finalizer(JSRuntime *rt, JSValueConst val)
      for(i = 0; i < bf->argc; i++) {
          JS_FreeValueRT(rt, bf->argv[i]);
      }
@@ -70,7 +72,7 @@
      js_free_rt(rt, bf);
  }
  
-@@ -7232,6 +7254,8 @@
+@@ -7385,6 +7407,8 @@ static void js_bound_function_mark(JSRuntime *rt, JSValueConst val,
      JS_MarkValue(rt, bf->this_val, mark_func);
      for(i = 0; i < bf->argc; i++)
          JS_MarkValue(rt, bf->argv[i], mark_func);
@@ -79,7 +81,7 @@
  }
  
  static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValueConst val)
-@@ -18165,6 +18189,9 @@
+@@ -18385,6 +18409,9 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
      /* better to always check stack overflow */
      if (js_check_stack_overflow(rt, sizeof(arg_buf[0]) * arg_count))
          return JS_ThrowStackOverflow(ctx);
@@ -89,7 +91,7 @@
  
      prev_sf = rt->current_stack_frame;
      sf->prev_frame = prev_sf;
-@@ -18280,9 +18307,12 @@
+@@ -18500,9 +18527,12 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
                                        JSValueConst this_obj,
                                        int argc, JSValueConst *argv, int flags)
  {
@@ -102,7 +104,7 @@
      int arg_count, i;
  
      p = JS_VALUE_GET_OBJ(func_obj);
-@@ -18297,16 +18327,22 @@
+@@ -18517,16 +18547,22 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
      for(i = 0; i < argc; i++) {
          arg_buf[bf->argc + i] = argv[i];
      }
@@ -129,7 +131,7 @@
  }
  
  /* argument of OP_special_object */
-@@ -41751,6 +41787,126 @@
+@@ -42074,6 +42110,126 @@ JSContext *JS_GetCallerRealmOutside(JSContext *ctx, JSContext *skip)
      return NULL;
  }
  
@@ -256,7 +258,7 @@
  /* The realm to compile eval or Function source in.  A realm the embedder
   * vetoes is swapped for the caller's own realm: code reached through a
   * shared object's constructor runs where the caller's own Function would
-@@ -43347,6 +43503,12 @@
+@@ -43724,6 +43880,12 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
      for(i = 0; i < arg_count; i++) {
          bf->argv[i] = js_dup(argv[i + 1]);
      }

@@ -3,6 +3,6 @@
 # memory-safety fixes, and its fixes to the HTML tree builder, to names in
 # SVG and MathML, and to ill-formed UTF-8 in URLs and IDNA.
 url = https://github.com/lexbor/lexbor.git
-revision = a3ef34984689fe514716ccc561234a5a8266db4d
+revision = fe15d889cabeb574eda7ebb3047c3a0532324e14
 depth = 1
 patch_directory = lexbor

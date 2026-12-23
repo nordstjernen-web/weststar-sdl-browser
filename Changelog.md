@@ -151,6 +151,28 @@ Weststar SDL Browser 1.0.3:
   Windows count Media Foundation's decoders.
 * `open-internet-browser` is gone: `meson install` no longer creates the
   link. The browser is started as `weststar`.
+* Security: the MP3 decoder no longer reads past the end of a damaged
+  frame: minimp3 moves to master `0dd168c`.
+* Dependencies: lexbor moves to master `fe15d88`, 46 commits after
+  `a3ef349`: a heap overflow when elements with reserved tag names are
+  created, a use after free in setting attributes, out-of-bounds reads,
+  stack overflows on deeply nested selectors and rules, `:scope` and
+  `:has()` fixes, and Unicode 18 in IDNA.
+* Dependencies: quickjs-ng moves to master `664effe`, 16 commits after
+  `6ec2310`: async generator fixes and long async stack traces. Six of
+  its patches are brought to the new source. `Function` no longer
+  compiles through the same path as `eval` there, so the
+  Content-Security-Policy check on strings (`'unsafe-eval'`) moves to the
+  function both share. Scripts compiled by an earlier version are
+  dropped from the disk cache.
+* Dependencies: the original QuickJS (`-Djs_engine=quickjs`) moves to
+  master `6daaa0f`, 16 commits after `1febd3c`: a double free in
+  `Iterator.zip`, Map fixes and regular expression buffer boundaries.
+* Dependencies: Wuffs 0.4.0-alpha.13, SQLite 3.55.0 (with WrapDB's port
+  of 3.54.1, kept in `subprojects/packagefiles/sqlite3`), Nuklear
+  `915127a` and the Public Suffix List of 2026-12-23.
+* Build: zlib 1.4 is built with WrapDB's port, which now exists; the
+  copy in `subprojects/packagefiles/zlib` is gone.
 
 Weststar SDL Browser 1.0.2:
 ===========================

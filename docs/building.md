@@ -285,9 +285,9 @@ dependencies:
 
 | Dependency | Pinned to | Resolution |
 |------------|-----------|------------|
-| [lexbor](https://github.com/lexbor/lexbor) — HTML parser and WHATWG URL module | master commit `145872a` (after v3.0.1) | A system lexbor ≥ 3.0.0 is used when `pkg-config` finds one; otherwise the wrap is cloned and built as a static library by `subprojects/packagefiles/lexbor/meson.build`, which stands in for lexbor's CMake build. |
-| [quickjs-ng](https://github.com/quickjs-ng/quickjs) — JavaScript | master commit `147d01c` | A system quickjs-ng first, of any version; the wrap as fallback. |
-| [QuickJS](https://github.com/bellard/quickjs) — JavaScript, with `-Djs_engine=quickjs` | the `2026-06-04` release commit | Always the subproject, built by the meson file in `subprojects/packagefiles/quickjs/`; upstream ships none. See [quickjs.md](quickjs.md). |
+| [lexbor](https://github.com/lexbor/lexbor) — HTML parser and WHATWG URL module | master commit `fe15d88` (after v3.0.1) | A system lexbor ≥ 3.0.0 is used when `pkg-config` finds one; otherwise the wrap is cloned and built as a static library by `subprojects/packagefiles/lexbor/meson.build`, which stands in for lexbor's CMake build. |
+| [quickjs-ng](https://github.com/quickjs-ng/quickjs) — JavaScript | master commit `664effe` (after v0.18.0) | A system quickjs-ng first, of any version; the wrap as fallback. |
+| [QuickJS](https://github.com/bellard/quickjs) — JavaScript, with `-Djs_engine=quickjs` | master commit `6daaa0f` | Always the subproject, built by the meson file in `subprojects/packagefiles/quickjs/`; upstream ships none. See [quickjs.md](quickjs.md). |
 
 `-Djs_engine=quickjs` builds on Fabrice Bellard's original QuickJS instead
 of quickjs-ng; [quickjs.md](quickjs.md) covers how it is built, the adapter
@@ -398,7 +398,7 @@ pin, change `directory`, `source_url`, `source_filename` and `source_hash`,
 delete the old extracted directory, and refresh the patch.
 
 The vendored copies are updated by replacing the files. minimp3
-(`src/audio/minimp3.h`) is byte-identical to its upstream release, so
+(`src/audio/minimp3.h`) is byte-identical to its upstream master, commit `0dd168c`, so
 syncing it is a copy.
 pl_mpeg carries one Northstar Web Browser change — a bounds fix for half-pel motion
 compensation, which read a row past the plane — marked in place in the
