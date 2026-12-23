@@ -4,6 +4,8 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.4:
 ===========================
+* The source tree has the build file, threat model and guidelines that
+  Anthropic's OSS Scanner uses to look for vulnerabilities (`.oss-scanner/`).
 * The W logo is back on the start page and the about pages of the release
   builds. It was read from a file the Windows archive and installer do
   not contain; it is now compiled into the browser.
