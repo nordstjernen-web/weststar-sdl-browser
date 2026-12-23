@@ -101,6 +101,36 @@ cmake -S SDL3-3.2.26 -B sdl3-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 sudo ninja -C sdl3-build install
 ```
 
+### Tiny Hat Linux, and the 80486
+
+[Tiny Hat](https://github.com/xyproto/tinyhat) is a small distribution
+for old PCs, with Wayland and SDL3. Its i486 edition has every library
+the browser requires except dav1d and libvpx, so build without AV1 and VP9
+there:
+
+```sh
+meson setup builddir --force-fallback-for=quickjs-ng,lexbor -Db_lto=false \
+  -Dav1=disabled -Dvp9=disabled -Dh264=disabled -Davif=disabled \
+  -Dwebgl=disabled -Dpdfjs=disabled -Dspellcheck=disabled
+```
+
+`--force-fallback-for=quickjs-ng` matters: the distribution's own
+quickjs-ng lacks the patches the browser needs. The compiler must target
+the CPU, as with Tiny Hat's `CFLAGS` (`-march=i486`). WebAssembly is off
+on any 32-bit x86. Compile on a faster computer: the build takes about
+nine minutes of CPU time on a current one.
+
+On a PC without a GPU, start the browser with
+`SDL_FRAMEBUFFER_ACCELERATION=software`. Tiny Hat's SDL can then hand its
+pictures to Wayland directly, where otherwise it loads Mesa and LLVM to
+copy them: the start page takes 88 MB instead of 179 MB. This needs Tiny
+Hat's patched SDL; on Wayland an unpatched SDL3 cannot open the window
+with it.
+
+A script is stopped after 60 seconds, which a slow CPU reaches sooner.
+`js_eval_budget_ms` in the configuration, or `NS_JS_EVAL_BUDGET_MS` in the
+environment, sets another limit.
+
 ## macOS dependencies
 
 With Homebrew:

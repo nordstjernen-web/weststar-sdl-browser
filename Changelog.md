@@ -4,6 +4,14 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.3:
 ===========================
+* Weststar runs on an 80486, in the i486 edition of Tiny Hat Linux. The
+  build failed to link there: that CPU has no 8-byte compare-and-swap, so
+  `Atomics` on 64-bit integers needs libatomic, which is now linked where
+  the compiler asks for it (`quickjs-ng-libatomic.patch`, and the same
+  for Bellard's QuickJS). See docs/building.md.
+* On 32-bit x86 Linux, `kill -QUIT` prints the thread dump and the
+  browser goes on. It crashed: the system call filter refused `sigreturn`,
+  with which a signal handler returns there.
 * WebGL on Linux works on a GPU that stops at OpenGL ES 2, such as the
   Intel Ironlake of a ThinkPad X201: where the GPU's driver gives no
   OpenGL ES 3 context, WebGL is drawn by Mesa's software rasterizer
