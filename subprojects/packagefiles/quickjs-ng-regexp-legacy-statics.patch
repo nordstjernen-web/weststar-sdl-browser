@@ -1,6 +1,8 @@
+diff --git a/quickjs.c b/quickjs.c
+index 9428f4f..48ad63e 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -584,6 +584,12 @@
+@@ -584,6 +584,12 @@ struct JSContext {
      JSValue function_ctor;
      JSValue array_ctor;
      JSValue regexp_ctor;
@@ -13,7 +15,7 @@
      JSValue promise_ctor;
      JSValue native_error_proto[JS_NATIVE_ERROR_COUNT];
      JSValue error_ctor;
-@@ -2872,6 +2878,7 @@
+@@ -3052,6 +3058,7 @@ JSContext *JS_NewContextRaw(JSRuntime *rt)
      ctx->iterator_ctor = JS_NULL;
      ctx->iterator_ctor_getset = JS_NULL;
      ctx->regexp_ctor = JS_NULL;
@@ -21,7 +23,7 @@
      ctx->promise_ctor = JS_NULL;
      ctx->error_ctor = JS_NULL;
      ctx->error_back_trace = JS_UNDEFINED;
-@@ -3099,6 +3106,7 @@
+@@ -3284,6 +3291,7 @@ void JS_FreeContext(JSContext *ctx)
      JS_FreeValue(ctx, ctx->promise_ctor);
      JS_FreeValue(ctx, ctx->array_ctor);
      JS_FreeValue(ctx, ctx->regexp_ctor);
@@ -29,7 +31,7 @@
      JS_FreeValue(ctx, ctx->function_ctor);
      JS_FreeValue(ctx, ctx->function_proto);
  
-@@ -50159,6 +50167,94 @@
+@@ -50878,6 +50886,94 @@ static JSValue js_regexp_escape(JSContext *ctx, JSValueConst this_val,
      return ret;
  }
  
@@ -124,7 +126,7 @@
  static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
  {
-@@ -50265,6 +50361,8 @@
+@@ -50980,6 +51076,8 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
                      goto fail;
              }
          }
@@ -133,7 +135,7 @@
          index = (capture[0] - str_buf) >> shift;
          props[0].u.value = js_int32(capture_count); // length
          props[1].u.value = js_int32(index);         // index
-@@ -50462,6 +50560,9 @@
+@@ -51174,6 +51272,9 @@ static JSValue JS_RegExpDelete(JSContext *ctx, JSValueConst this_val, JSValue ar
              }
              break;
          }
@@ -143,10 +145,10 @@
          start = (capture[0] - str_buf) >> shift;
          end = (capture[1] - str_buf) >> shift;
          last_index = end;
-@@ -51231,6 +51332,25 @@
+@@ -51943,6 +52044,25 @@ done:
  static const JSCFunctionListEntry js_regexp_funcs[] = {
-     JS_CFUNC_DEF("escape", 1, js_regexp_escape ),
-     JS_CGETSET_DEF("[Symbol.species]", js_get_this, NULL ),
+     JS_CFUNC_DEF(&builtin[JS_ATOM_escape], 1, js_regexp_escape ),
+     JS_CGETSET_DEF(&builtin[JS_ATOM_Symbol_species], js_get_this, NULL ),
 +    JS_CGETSET_MAGIC_DEF("input", js_regexp_get_legacy, js_regexp_set_legacy_input, JS_REGEXP_LEGACY_INPUT ),
 +    JS_CGETSET_MAGIC_DEF("$_", js_regexp_get_legacy, js_regexp_set_legacy_input, JS_REGEXP_LEGACY_INPUT ),
 +    JS_CGETSET_MAGIC_DEF("lastMatch", js_regexp_get_legacy, NULL, JS_REGEXP_LEGACY_LAST_MATCH ),
