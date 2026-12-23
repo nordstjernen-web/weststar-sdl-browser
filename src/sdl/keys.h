@@ -24,6 +24,9 @@ const char *ns_sdl_dom_key(SDL_Keycode key, char *buf, gsize bufsz);
 /* The legacy KeyboardEvent.keyCode; 0 when unmapped. */
 int ns_sdl_dom_keycode(SDL_Keycode key, SDL_Scancode sc);
 
+/* Turns text input on for a window; secret is for a password field. */
+void ns_sdl_start_text_input(SDL_Window *window, gboolean secret);
+
 /* Whether the key, pressed without Ctrl, Alt or GUI, types a character, so
  * a text-input event will follow its key-down event. */
 gboolean ns_sdl_key_types_text(SDL_Keycode key);

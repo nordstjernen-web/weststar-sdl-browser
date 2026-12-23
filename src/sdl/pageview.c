@@ -18,6 +18,7 @@
 #include "i18n.h"
 #include "net.h"
 #include "page_session.h"
+#include "libnorthstar.h"
 #include "proc_limits.h"
 #include "security.h"
 #include "trace.h"
@@ -139,6 +140,8 @@ typedef struct {
     double      fallback_x, fallback_y;
     gboolean    animating;
     gboolean    caret_blinking;
+    int         caret_x, caret_y, caret_h;
+    gboolean    caret_secret;
     int         requested_scroll_y, requested_scroll_x;
     int         find_total, find_current, find_scroll_y;
 } Res;
@@ -224,6 +227,15 @@ struct NsPageView {
     SDL_Scancode     typed_scancode;
     SDL_Keymod       typed_mod;
 
+    /* An input method is composing text in the page's focused field. */
+    gboolean         composing;
+    gboolean         composed_empty;  /* it has withdrawn its text */
+    gboolean         process_sent;    /* the page got this change's keydown */
+    guint            compose_end_id;
+
+    int              caret_x, caret_y, caret_h;   /* page CSS pixels */
+    gboolean         caret_secret;
+
     guint            anim_id;
     guint            anim_interval;
     gboolean         page_animating;
@@ -236,6 +248,16 @@ enum {
 };
 
 static void destroy_layers(NsPageView *v);
+
+/* Forgets the composition without telling the page. */
+static void
+drop_composition(NsPageView *v)
+{
+    if (v->compose_end_id)
+        ns_loop_source_remove(v->compose_end_id);
+    v->compose_end_id = 0;
+    v->composing = v->composed_empty = v->process_sent = FALSE;
+}
 
 static NsPageView *pv_ref(NsPageView *v) { g_atomic_ref_count_inc(&v->rc); return v; }
 
@@ -428,6 +450,10 @@ run_render(NsPageView *v, ns_page_session *s, Req *req)
         res->ok = TRUE;
         res->animating = fr.animating ? TRUE : FALSE;
         res->caret_blinking = fr.caret_blinking ? TRUE : FALSE;
+        res->caret_x = fr.caret_x;
+        res->caret_y = fr.caret_y;
+        res->caret_h = fr.caret_h;
+        res->caret_secret = fr.caret_secret != 0;
         res->pw = fr.page_w;
         res->ph = fr.page_h;
         res->requested_scroll_y = fr.scroll_y;
@@ -1339,7 +1365,7 @@ sync_pointer_lock(NsPageView *v, gboolean locked)
     emit(v, NS_VIEW_EVT_POINTER_LOCK, locked ? "1" : NULL);
 }
 
-/* kind 0 keydown, 1 keyup, 2 text, 3 typed key (keydown + keypress + text). */
+/* kind is one of NS_KEY_*; NS_KEY_TYPED is keydown + keypress + text. */
 static void
 start_key_full(NsPageView *v, int kind, const char *key, const char *code,
                int keycode, int mods, int fallback_scroll, double fallback_x,
@@ -1349,7 +1375,7 @@ start_key_full(NsPageView *v, int kind, const char *key, const char *code,
         return;
     Req *req = g_new0(Req, 1);
     req->type = REQ_KEY;
-    req->seq = (kind == 0 || kind == 2 || kind == 3) ? ++v->key_seq : v->key_seq;
+    req->seq = kind != NS_KEY_UP ? ++v->key_seq : v->key_seq;
     req->kind = kind;
     req->keycode = keycode;
     req->mods = mods;
@@ -1359,6 +1385,14 @@ start_key_full(NsPageView *v, int kind, const char *key, const char *code,
     req->key = g_strdup(key ? key : "");
     req->code = g_strdup(code ? code : "");
     push_req(v, req);
+}
+
+/* The keydown of a key an input method takes: "Process", keyCode 229. */
+static void
+start_key_process(NsPageView *v, SDL_Scancode scancode)
+{
+    start_key_full(v, NS_KEY_DOWN, "Process", ns_sdl_dom_code(scancode), 229, 0,
+                   0, 0, 0);
 }
 
 static void
@@ -1541,6 +1575,8 @@ do_load(NsPageView *v, const char *url, gboolean record, gboolean history,
     v->hover_inflight = v->hover_pending = FALSE;
     v->has_selection = FALSE;
     v->typed_pending = FALSE;
+    drop_composition(v);
+    v->caret_h = 0;
     v->opened = FALSE;
     v->page_animating = v->caret_blinking = FALSE;
     disarm_anim(v);
@@ -1735,6 +1771,10 @@ on_frame(NsPageView *v, Res *res)
         gboolean was = v->page_animating || v->caret_blinking;
         v->page_animating = res->animating;
         v->caret_blinking = res->caret_blinking;
+        v->caret_x = res->caret_x;
+        v->caret_y = res->caret_y;
+        v->caret_h = res->caret_h;
+        v->caret_secret = res->caret_secret;
         if (v->page_animating || v->caret_blinking)
             arm_anim(v);
         else if (was)
@@ -2237,6 +2277,7 @@ ns_page_view_set_focus(NsPageView *v, gboolean focused)
         return;
     if (!focused)
         ns_page_view_exit_pointer_lock(v);
+    ns_page_view_end_composition(v);
     v->focused = focused;
     v->typed_pending = FALSE;
     request_render(v);
@@ -2288,6 +2329,12 @@ ns_page_view_key_down(NsPageView *v, const SDL_KeyboardEvent *k)
 {
     if (!v->opened)
         return FALSE;
+    if (v->composing) {
+        /* The input method's key: some systems report it, some do not. */
+        start_key_process(v, k->scancode);
+        v->process_sent = TRUE;
+        return TRUE;
+    }
     SDL_Keymod mod = k->mod;
     int mods = ns_sdl_dom_mods(mod);
     /* Escape is the user's way out of a pointer lock; the page gets the
@@ -2311,7 +2358,7 @@ ns_page_view_key_down(NsPageView *v, const SDL_KeyboardEvent *k)
         case SDLK_V: {
             char *text = SDL_GetClipboardText();
             if (text && *text)
-                start_key_full(v, 2, text, "", 0, 0, 0, 0, 0);
+                start_key_full(v, NS_KEY_PASTE, text, "", 0, 0, 0, 0, 0);
             SDL_free(text);
             return TRUE;
         }
@@ -2383,6 +2430,12 @@ ns_page_view_text_input(NsPageView *v, const char *text)
 {
     if (!v->opened || !text || !*text)
         return;
+    if (v->composing) {
+        drop_composition(v);
+        v->typed_pending = FALSE;
+        start_key_full(v, NS_KEY_TEXT, text, "", 0, 0, 0, 0, 0);
+        return;
+    }
     if (v->typed_pending && g_utf8_strlen(text, -1) == 1) {
         v->typed_pending = FALSE;
         int mods = ns_sdl_dom_mods(v->typed_mod) & 1;   /* Shift only */
@@ -2398,7 +2451,76 @@ ns_page_view_text_input(NsPageView *v, const char *text)
         return;
     }
     v->typed_pending = FALSE;
-    start_key_full(v, 2, text, "", 0, 0, 0, 0, 0);
+    start_key_full(v, NS_KEY_TEXT, text, "", 0, 0, 0, 0, 0);
+}
+
+static gboolean
+compose_end_cb(gpointer data)
+{
+    NsPageView *v = data;
+    v->compose_end_id = 0;
+    ns_page_view_end_composition(v);
+    return FALSE;
+}
+
+void
+ns_page_view_text_editing(NsPageView *v, const char *text, int start,
+                          int length)
+{
+    if (!v->opened || !text)
+        return;
+    if (!*text) {
+        /* It may come just before the text that replaces it, so the page
+         * hears of the end only once the events at hand are taken. */
+        if (v->composing && !v->compose_end_id)
+            v->compose_end_id = ns_sdl_idle_add(compose_end_cb, v);
+        v->composed_empty = TRUE;
+        return;
+    }
+    if (v->compose_end_id) {
+        ns_loop_source_remove(v->compose_end_id);
+        v->compose_end_id = 0;
+    }
+    v->composed_empty = FALSE;
+    if (!v->process_sent)
+        start_key_process(v, v->typed_pending ? v->typed_scancode
+                                              : SDL_SCANCODE_UNKNOWN);
+    v->process_sent = FALSE;
+    v->typed_pending = FALSE;
+    v->composing = TRUE;
+    int caret = length > 0 ? start + length : start;
+    start_key_full(v, NS_KEY_COMPOSE, text, "", caret, 0, 0, 0, 0);
+}
+
+gboolean
+ns_page_view_composing(NsPageView *v)
+{
+    return v->composing;
+}
+
+void
+ns_page_view_end_composition(NsPageView *v)
+{
+    if (!v->composing)
+        return;
+    gboolean cancelled = v->composed_empty;
+    drop_composition(v);
+    start_key_full(v, cancelled ? NS_KEY_COMPOSE_CANCEL : NS_KEY_COMPOSE_KEEP,
+                   "", "", 0, 0, 0, 0, 0);
+}
+
+gboolean
+ns_page_view_caret(NsPageView *v, double *x, double *y, double *h,
+                   gboolean *secret)
+{
+    if (!v->opened || !v->focused || v->caret_h <= 0)
+        return FALSE;
+    double s = cur_scale(v);
+    *x = v->ax + (v->caret_x - v->scroll_x) * s;
+    *y = v->ay + (v->caret_y - v->scroll_y) * s;
+    *h = v->caret_h * s;
+    *secret = v->caret_secret;
+    return TRUE;
 }
 
 /* ---- find, selection, saving ------------------------------------------- */
@@ -2635,6 +2757,7 @@ ns_page_view_close(NsPageView *v)
     if (!v || v->closed)
         return;
     disarm_anim(v);
+    drop_composition(v);
     Req *req = g_new0(Req, 1);
     req->type = REQ_CLOSE;
     push_req(v, req);

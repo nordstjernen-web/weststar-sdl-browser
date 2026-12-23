@@ -430,6 +430,19 @@ static inline bool ns_sdl2_StopTextInput(SDL_Window *window)
 { (void)window; SDL_StopTextInput(); return true; }
 #define SDL_StartTextInput ns_sdl2_StartTextInput
 #define SDL_StopTextInput ns_sdl2_StopTextInput
+/* SDL2 asks for the candidate window with a hint of its own, set in
+ * ns_sdl2_Init(). */
+#define SDL_HINT_IME_IMPLEMENTED_UI "SDL_IME_IMPLEMENTED_UI"
+static inline bool ns_sdl2_SetTextInputArea(SDL_Window *window,
+                                            const SDL_Rect *rect, int cursor)
+{
+    SDL_Rect r = *rect;
+    (void)window;
+    r.x += cursor;
+    SDL_SetTextInputRect(&r);
+    return true;
+}
+#define SDL_SetTextInputArea ns_sdl2_SetTextInputArea
 
 static inline bool ns_sdl2_SetClipboardText(const char *text)
 { return SDL_SetClipboardText(text) == 0; }
@@ -500,6 +513,12 @@ typedef struct NsSdl2TextInputEvent {
     SDL_WindowID windowID;
     char text[SDL_TEXTINPUTEVENT_TEXT_SIZE];
 } NsSdl2TextInputEvent;
+typedef struct NsSdl2TextEditingEvent {
+    Uint32 type;
+    SDL_WindowID windowID;
+    const char *text; /* valid until the next event is taken */
+    Sint32 start, length;
+} NsSdl2TextEditingEvent;
 typedef struct NsSdl2MouseMotionEvent {
     Uint32 type;
     SDL_WindowID windowID;
@@ -541,6 +560,7 @@ typedef union NsSdl2Event {
     NsSdl2WindowEvent window;
     NsSdl2KeyboardEvent key;
     NsSdl2TextInputEvent text;
+    NsSdl2TextEditingEvent edit;
     NsSdl2MouseMotionEvent motion;
     NsSdl2MouseButtonEvent button;
     NsSdl2MouseWheelEvent wheel;
@@ -553,6 +573,7 @@ typedef union NsSdl2Event {
 #define SDL_WindowEvent NsSdl2WindowEvent
 #define SDL_KeyboardEvent NsSdl2KeyboardEvent
 #define SDL_TextInputEvent NsSdl2TextInputEvent
+#define SDL_TextEditingEvent NsSdl2TextEditingEvent
 #define SDL_MouseMotionEvent NsSdl2MouseMotionEvent
 #define SDL_MouseButtonEvent NsSdl2MouseButtonEvent
 #define SDL_MouseWheelEvent NsSdl2MouseWheelEvent
