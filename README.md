@@ -15,7 +15,7 @@ lexbor for HTML, QuickJS-ng for JavaScript and libcurl for the network.
 It runs on Linux and Windows, and builds for Windows XP and macOS. The aim
 is a browser that runs wherever SDL does, the Amiga family included.
 
-The current version is 1.0.2, licensed under the GNU GPL, version 3 or
+The current version is 1.0.3, licensed under the GNU GPL, version 3 or
 later.
 
 ![Weststar 1.0.2 on Windows 11, showing its start page](docs/screenshot.png)
