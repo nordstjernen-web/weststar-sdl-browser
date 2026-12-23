@@ -56,11 +56,3 @@ executable(
   link_language: 'c',
   install: true,
 )
-
-if host_system != 'windows'
-  install_symlink(
-    'open-internet-browser',
-    pointing_to: 'weststar',
-    install_dir: get_option('bindir'),
-  )
-endif

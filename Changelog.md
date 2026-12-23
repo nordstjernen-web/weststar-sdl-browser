@@ -141,6 +141,8 @@ Weststar SDL Browser 1.0.3:
   VP9, VP8, H.264" and "MP3, MP2, AAC, Opus". They ask the functions
   `canPlayType` and `MediaSource.isTypeSupported` answer from, and on
   Windows count Media Foundation's decoders.
+* `open-internet-browser` is gone: `meson install` no longer creates the
+  link. The browser is started as `weststar`.
 
 Weststar SDL Browser 1.0.2:
 ===========================
