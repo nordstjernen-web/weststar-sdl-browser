@@ -5,6 +5,7 @@
  */
 
 #include "net.h"
+#include "logo_gif.h"
 #include "plat/ns_sys.h"
 #include "plat/ns_fs.h"
 #include "plat/ns_plat.h"
@@ -3100,39 +3101,24 @@ about_read_first(const char *const *rel_paths, gsize *out_len)
     return contents;
 }
 
-/* Cached data: URI of the bundled logo GIF, or NULL if not found. */
+/* Cached data: URI of the logo GIF compiled into the browser. */
 static const char *
 about_logo_data_uri(void)
 {
     static char *cached = NULL;
     if (cached) return cached;
-
-    static const char *const gif_paths[] = {
-        "share/icons/hicolor/scalable/apps/weststar.gif",
-        "../share/icons/hicolor/scalable/apps/weststar.gif",
-        "../../../data/icons/hicolor/scalable/apps/weststar.gif",
-        "data/icons/hicolor/scalable/apps/weststar.gif",
-        NULL,
-    };
-    gsize gif_len = 0;
-    char *gif = about_read_first(gif_paths, &gif_len);
-    if (gif) {
-        gchar *b64 = g_base64_encode((const guchar *)gif, gif_len);
-        g_free(gif);
-        cached = g_strconcat("data:image/gif;base64,", b64, NULL);
-        g_free(b64);
-        return cached;
-    }
-
-    return NULL;
+    gchar *b64 = g_base64_encode((const guchar *)ns_logo_gif,
+                                 sizeof ns_logo_gif - 1);
+    cached = g_strconcat("data:image/gif;base64,", b64, NULL);
+    g_free(b64);
+    return cached;
 }
 
-/* Returns the <img> markup for the about-page logo, or "" if missing. */
+/* Returns the <img> markup for the about-page logo; caller frees. */
 static char *
 about_logo_markup(void)
 {
     const char *uri = about_logo_data_uri();
-    if (!uri) return g_strdup("");
     return g_strdup_printf("<img class=\"mark-img\" src=\"%s\" alt=\"\" "
                            "aria-hidden=\"true\">", uri);
 }
