@@ -106,8 +106,8 @@ build() {
 
 package() {
 	DESTDIR="$pkgdir" meson install --no-rebuild --skip-subprojects -C output
-	# A generic alternatives name that other browsers may also claim.
-	rm "$pkgdir"/usr/bin/open-internet-browser
+	# Releases up to 1.0.2 install an open-internet-browser link.
+	rm -f "$pkgdir"/usr/bin/open-internet-browser
 }
 
 sha512sums="
