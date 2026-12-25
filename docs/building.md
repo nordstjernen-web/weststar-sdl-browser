@@ -450,7 +450,7 @@ once (`apt install ccache` / `dnf install ccache`). Optionally use the
 | `vp9` | `auto` | Decode VP9 and VP8 `<video>` through libvpx. On Linux and Windows (not XP) `auto` requires it; `disabled` builds without. |
 | `opus` | `auto` | Decode the Opus sound of WebM and MP4 `<video>` through libopus. On Linux and Windows (not XP) `auto` requires it; `disabled` builds without. |
 | `h264` | `auto` | Decode H.264 `<video>` through OpenH264. The patent licence Cisco pays for covers only the OpenH264 binaries Cisco distributes, not a build from source. |
-| `mediafoundation` | `auto` | Decode `<video>` through Windows Media Foundation, the default on Windows: the system's H.264 decoder, and AV1 and VP9 where the Video Extensions are installed. `NS_VIDEO_DECODER=native` at run time uses the libraries above instead. MPEG-1 video is always built (pl_mpeg). |
+| `mediafoundation` | `auto` | Decode `<video>` through Windows Media Foundation, the default on Windows: the system's H.264 decoder, and AV1 and VP9 where the Video Extensions are installed. `NS_VIDEO_DECODER=native` at run time uses the libraries above instead. Ignored on other systems. MPEG-1 video is always built (pl_mpeg). |
 | `avif` | `auto` | Decode AVIF through libavif. Disabling drops a full AV1 decoder; AVIF images then fail to decode. |
 | `pdfjs` | `auto` | The PDF viewer, built on PDF.js and embedded at build time. `auto` builds it when PDF.js is available; `enabled` makes PDF.js a required dependency, so the build fails without it; `disabled` leaves the viewer out, and a PDF shows a link to the file. |
 | `pdfjs_dir` | *(empty)* | Directory of an installed PDF.js to use instead of the pinned release, such as Arch's `/usr/share/pdf.js`. See below. |
