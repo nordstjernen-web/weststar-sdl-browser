@@ -296,12 +296,17 @@ endif
 # which this browser does not link. Linux decodes with the libraries above.
 # Media Foundation is the default <video> decoder on Windows: the H.264
 # decoder that ships with the system, plus the AV1 and VP9 Video Extensions
-# where installed. mfplat.dll itself is loaded at runtime.
-mf_wanted = get_option('mediafoundation').disable_auto_if(host_system != 'windows')
-libmfuuid = cc.find_library('mfuuid', required: mf_wanted)
-libole32 = cc.find_library('ole32', required: mf_wanted)
-have_media_foundation = libmfuuid.found() and libole32.found() and \
-                        cc.has_header('mftransform.h', required: mf_wanted)
+# where installed. mfplat.dll itself is loaded at runtime. No other system has
+# it, so the option is ignored there: --auto-features=enabled, which arch-meson
+# and Fedora's %meson pass, turns it on everywhere.
+have_media_foundation = false
+if host_system == 'windows'
+  mf_wanted = get_option('mediafoundation')
+  libmfuuid = cc.find_library('mfuuid', required: mf_wanted)
+  libole32 = cc.find_library('ole32', required: mf_wanted)
+  have_media_foundation = libmfuuid.found() and libole32.found() and \
+                          cc.has_header('mftransform.h', required: mf_wanted)
+endif
 libavif = dependency('libavif', required: get_option('avif'))
 have_avif = libavif.found()
 

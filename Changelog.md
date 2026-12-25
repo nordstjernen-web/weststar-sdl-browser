@@ -20,6 +20,9 @@ Weststar SDL Browser 1.0.4:
 * With SDL2, keyboard shortcuts such as Ctrl+C and Ctrl+F work on a
   Russian or other non-Latin keyboard layout.
 * Settings offers Yandex, Baidu and Yahoo! JAPAN as search engines.
+* The build no longer stops with "library 'mfuuid' not found" on Linux when
+  it is configured with `--auto-features=enabled`, as `arch-meson` does:
+  Media Foundation is looked for only on Windows.
 
 Weststar SDL Browser 1.0.3:
 ===========================
