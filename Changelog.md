@@ -22,6 +22,9 @@ Weststar SDL Browser 1.0.4:
 * The Windows XP build starts on processors without SSE3 (before 2004). SDL2
   was compiled for SSE3 throughout, so the browser stopped at once there.
   Built with `-march=pentium`, it now runs on the first Pentium.
+* Memory use no longer grows without end while a page is laid out again and
+  again. Every address that was resolved stayed in memory; on the start page,
+  whose logo is an 84 kB `data:` address, that was over 100 MB in a minute.
 * Settings offers Yandex, Baidu and Yahoo! JAPAN as search engines.
 * The build no longer stops with "library 'mfuuid' not found" on Linux when
   it is configured with `--auto-features=enabled`, as `arch-meson` does:
