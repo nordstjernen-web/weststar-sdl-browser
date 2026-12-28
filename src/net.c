@@ -695,41 +695,57 @@ ns_url_str_append_cb(const lxb_char_t *data, size_t length, void *ctx)
     return LXB_STATUS_OK;
 }
 
+typedef struct {
+    lxb_url_parser_t *parser;
+    guint             uses; /* opens not yet closed; blob: URLs nest */
+} ns_url_parser_slot;
+
 static void
 ns_url_parser_destroy_tls(gpointer p)
 {
-    lxb_url_parser_t *parser = p;
-    if (!parser) return;
-    lxb_url_parser_memory_destroy(parser);
-    lxb_url_parser_destroy(parser, true);
+    ns_url_parser_slot *slot = p;
+    if (!slot) return;
+    lxb_url_parser_memory_destroy(slot->parser);
+    lxb_url_parser_destroy(slot->parser, true);
+    g_free(slot);
 }
 
 static NsPrivate g_url_parser_tls = NS_PRIVATE_INIT(ns_url_parser_destroy_tls);
 
-/* Returns this thread's cached lexbor URL parser, creating it on first use. */
+/* Returns this thread's cached lexbor URL parser, creating it on first use.
+ * URLs parsed with it are gone once the outermost open has been closed. */
 static lxb_url_parser_t *
 ns_url_parser_open(void)
 {
-    lxb_url_parser_t *parser = ns_private_get(&g_url_parser_tls);
-    if (parser) {
-        lxb_url_parser_clean(parser);
-        return parser;
+    ns_url_parser_slot *slot = ns_private_get(&g_url_parser_tls);
+    if (slot) {
+        slot->uses++;
+        lxb_url_parser_clean(slot->parser);
+        return slot->parser;
     }
-    parser = lxb_url_parser_create();
+    lxb_url_parser_t *parser = lxb_url_parser_create();
     if (!parser) return NULL;
     if (lxb_url_parser_init(parser, NULL) != LXB_STATUS_OK) {
         lxb_url_parser_destroy(parser, true);
         return NULL;
     }
-    ns_private_set(&g_url_parser_tls, parser);
+    slot = g_new0(ns_url_parser_slot, 1);
+    slot->parser = parser;
+    slot->uses = 1;
+    ns_private_set(&g_url_parser_tls, slot);
     return parser;
 }
 
+/* lxb_url_parser_clean keeps the memory of every URL parsed so far, so that
+ * is given back here. */
 static void
 ns_url_parser_close(lxb_url_parser_t *parser)
 {
     if (!parser) return;
     lxb_url_parser_clean(parser);
+    ns_url_parser_slot *slot = ns_private_get(&g_url_parser_tls);
+    if (slot && slot->uses && --slot->uses == 0)
+        lexbor_mraw_clean(parser->mraw);
 }
 
 /* Resolves href against base with the WHATWG URL parser; serialized result, caller frees. */

@@ -239,7 +239,8 @@ The native file `scripts/winxp-i686.ini` is the whole configuration:
 - No link-time optimisation.
 
 Some of the subprojects need a patch for XP, applied only when they are
-built for it: SQLite (`sqlite3-winxp.patch`: critical sections where it
+built for it: SDL2 (`sdl2-winxp-sse.patch`: its meson port compiles all of
+it for SSE3, which processors before 2004 lack), SQLite (`sqlite3-winxp.patch`: critical sections where it
 now takes slim reader/writer locks, and `GetTickCount`),
 quickjs-ng (`quickjs-ng-winxp.patch`: one-time
 initialisation and condition variables of its own), Mbed TLS (entropy
