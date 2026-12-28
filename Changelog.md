@@ -19,6 +19,9 @@ Weststar SDL Browser 1.0.4:
   whole. It was cut at 15 bytes, about five Chinese characters.
 * With SDL2, keyboard shortcuts such as Ctrl+C and Ctrl+F work on a
   Russian or other non-Latin keyboard layout.
+* The Windows XP build starts on processors without SSE3 (before 2004). SDL2
+  was compiled for SSE3 throughout, so the browser stopped at once there.
+  Built with `-march=pentium`, it now runs on the first Pentium.
 * Settings offers Yandex, Baidu and Yahoo! JAPAN as search engines.
 * The build no longer stops with "library 'mfuuid' not found" on Linux when
   it is configured with `--auto-features=enabled`, as `arch-meson` does:

@@ -1,0 +1,25 @@
+--- a/meson.build
++++ b/meson.build
+@@ -13,7 +13,6 @@
+ endif
+ 
+ c_args = cc.get_supported_arguments(
+-  '-msse3',
+   '-Wno-deprecated-declarations',
+   '-Wdeclaration-after-statement',
+   '-Wshadow',
+@@ -21,6 +20,14 @@
+   '-mpreferred-stack-boundary=2',
+ )
+ 
++# SSE3 for the whole library keeps it from starting on the processors before
++# it (2004), which Windows XP still runs on. Built for XP, SDL uses what the
++# compiler's -march allows. (Added for Weststar's Windows XP build.)
++if not (host_machine.system() == 'windows' and
++        cc.compute_int('_WIN32_WINNT', prefix: '#include <windows.h>') < 0x0600)
++  c_args += cc.get_supported_arguments('-msse3')
++endif
++
+ objc_args = ['-fobjc-arc', '-fobjc-weak']
+ 
+ add_project_arguments(
