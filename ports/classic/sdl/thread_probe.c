@@ -3,6 +3,8 @@
 #include <SDL2/SDL_timer.h>
 #include <SDL2/SDL_mutex.h>
 
+static _Thread_local int local_value = 23;
+
 struct exchange {
     SDL_mutex *lock;
     SDL_cond *done;
@@ -16,6 +18,8 @@ static int calculate(void *data)
 {
     struct exchange *job = data;
     job->worker = SDL_ThreadID();
+    int local_ok = local_value == 23;
+    local_value = 99;
     int isolated = !SDL_TLSGet(job->tls) &&
                    !SDL_TLSSet(job->tls, &job->worker, NULL);
     int result = SDL_TryLockMutex(job->lock);
@@ -27,7 +31,7 @@ static int calculate(void *data)
     SDL_CondSignal(job->done);
     SDL_UnlockMutex(job->lock);
     SDL_Delay(0);  /* Give the parent a chance to join before returning. */
-    return isolated && SDL_TLSGet(job->tls) == &job->worker ? 17 : -1;
+    return local_ok && isolated && SDL_TLSGet(job->tls) == &job->worker ? 17 : -1;
 }
 
 int weststar_thread_probe(void)
@@ -42,6 +46,7 @@ int weststar_thread_probe(void)
         SDL_TLSSet(job.tls, &main_id, NULL))
         goto cleanup;
 
+    local_value = 44;
     SDL_LockMutex(job.lock);
     SDL_Thread *thread = SDL_CreateThread(calculate, "calculate", &job);
     if (thread) {
@@ -57,7 +62,7 @@ int weststar_thread_probe(void)
     SDL_UnlockMutex(job.lock);
     if (thread)
         SDL_WaitThread(thread, &status);
-    ok = ok && status == 17 && job.value == 42 &&
+    ok = ok && local_value == 44 && status == 17 && job.value == 42 &&
          SDL_TLSGet(job.tls) == &main_id;
     SDL_TLSSet(job.tls, NULL, NULL);
 

@@ -50,6 +50,7 @@ set_source_files_properties("${html_src}/css.c" PROPERTIES
 if(CMAKE_SYSTEM_NAME STREQUAL "RetroPPC")
     set_source_files_properties(
         "${html_src}/core/ns-error.c"
+        "${html_src}/core/ns-file.c"
         "${html_src}/core/ns-path.c"
         "${html_src}/core/ns-log.c"
         "${html_src}/core/ns-strfuncs.c"

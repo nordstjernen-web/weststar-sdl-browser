@@ -1,0 +1,47 @@
+--- a/quickjs.c
++++ b/quickjs.c
+@@ -6994,5 +6994,5 @@
+     arg_count = s->length;
+     if (unlikely(argc < arg_count)) {
+-        stack_size = arg_count * sizeof(arg_buf[0]);
++        stack_size = arg_count * sizeof(arg_buf[0]) + 32;
+         if (js_check_stack_overflow(rt, stack_size))
+             return JS_ThrowStackOverflow(ctx);
+@@ -7119,5 +7119,5 @@
+     arg_count = s->length;
+     if (unlikely(argc < arg_count)) {
+-        stack_size = arg_count * sizeof(arg_buf[0]);
++        stack_size = arg_count * sizeof(arg_buf[0]) + 32;
+         if (js_check_stack_overflow(rt, stack_size))
+             return JS_ThrowStackOverflow(ctx);
+@@ -18410,5 +18410,5 @@
+ 
+     /* better to always check stack overflow */
+-    if (js_check_stack_overflow(rt, sizeof(arg_buf[0]) * arg_count))
++    if (js_check_stack_overflow(rt, sizeof(arg_buf[0]) * arg_count + 32))
+         return JS_ThrowStackOverflow(ctx);
+     if (unlikely(js_native_call_guard) &&
+@@ -18429,5 +18429,5 @@
+     if (unlikely(argc < arg_count)) {
+         /* ensure that at least argc_count arguments are readable */
+-        arg_buf = alloca(sizeof(arg_buf[0]) * arg_count);
++        arg_buf = alloca(sizeof(arg_buf[0]) * arg_count + 32);
+         for(i = 0; i < argc; i++)
+             arg_buf[i] = argv[i];
+@@ -18541,7 +18541,7 @@
+     bf = p->u.bound_function;
+     arg_count = bf->argc + argc;
+-    if (js_check_stack_overflow(ctx->rt, sizeof(JSValue) * arg_count))
++    if (js_check_stack_overflow(ctx->rt, sizeof(JSValue) * arg_count + 32))
+         return JS_ThrowStackOverflow(ctx);
+-    arg_buf = alloca(sizeof(JSValue) * arg_count);
++    arg_buf = alloca(sizeof(JSValue) * arg_count + 32);
+     for(i = 0; i < bf->argc; i++) {
+         arg_buf[i] = bf->argv[i];
+@@ -18683,5 +18683,5 @@
+     }
+ 
+-    alloca_size = sizeof(JSValue) * (arg_allocated_size + b->var_count +
++    alloca_size = 32 + sizeof(JSValue) * (arg_allocated_size + b->var_count +
+                                      b->stack_size) +
+         sizeof(JSVarRef *) * b->var_ref_count;

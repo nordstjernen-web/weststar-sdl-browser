@@ -21,3 +21,14 @@
    struct timeval tv;
    if (gettimeofday(&tv, NULL))
      abort();
+@@ -1932,6 +1935,9 @@
+ static inline int js__random_bytes(void *buf, size_t len) {
+     uint8_t *p = buf;
+-#if defined(_WIN32)
++#if defined(WESTSTAR_BROWSER)
++    extern int weststar_random(void *, size_t);
++    return weststar_random(p, len);
++#elif defined(_WIN32)
+     typedef BOOLEAN NTAPI rtl_gen_random(PVOID buf, ULONG len);
+     static void *volatile cached_fp;
+     rtl_gen_random *fn;

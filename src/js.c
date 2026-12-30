@@ -17969,7 +17969,7 @@ ns_anim_animate_native(JSContext *ctx, JSValueConst this_val,
     if (!node || !JS_IsObject(argv[1]) || !JS_IsObject(argv[2])) return JS_NULL;
     ns_js_flush_style(js);
     JSValue len_v = JS_GetPropertyStr(ctx, argv[1], "length");
-    int n = 0;
+    int32_t n = 0;
     JS_ToInt32(ctx, &n, len_v);
     JS_FreeValue(ctx, len_v);
     if (n < 0) n = 0;
@@ -24935,7 +24935,7 @@ ns_sw_controller_for(ns_js *js, const char *abs_url)
 typedef struct {
     ns_worker_host *host;
     guint   id;
-    int     outcome;
+    int32_t outcome;
     long    status;
     char   *raw_headers;
     char   *content_type;
@@ -25022,7 +25022,7 @@ ns_sw_fetch_result(JSContext *ctx, JSValueConst this_val,
     int64_t id = 0; JS_ToInt64(ctx, &id, argv[0]); res->id = (guint)id;
     JS_ToInt32(ctx, &res->outcome, argv[1]);
     if (res->outcome == 1) {
-        int status = 200;
+        int32_t status = 200;
         if (argc > 2) JS_ToInt32(ctx, &status, argv[2]);
         res->status = status;
         if (argc > 4 && JS_IsArray(argv[4])) {
@@ -47245,7 +47245,7 @@ static JSValue
 ns_window_scroll_by_lines(JSContext *ctx, JSValueConst this_val,
                           int argc, JSValueConst *argv)
 {
-    int lines = 0;
+    int32_t lines = 0;
     if (argc >= 1) JS_ToInt32(ctx, &lines, argv[0]);
     return ns_window_scroll_by_vertical(ctx, this_val, lines * 16.0);
 }
@@ -47255,7 +47255,7 @@ static JSValue
 ns_window_scroll_by_pages(JSContext *ctx, JSValueConst this_val,
                           int argc, JSValueConst *argv)
 {
-    int pages = 0;
+    int32_t pages = 0;
     if (argc >= 1) JS_ToInt32(ctx, &pages, argv[0]);
     double vh = 800;
     JSValue ih = JS_GetPropertyStr(ctx, this_val, "innerHeight");

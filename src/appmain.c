@@ -589,7 +589,11 @@ ns_print_usage(void)
 
 /* Entry point: sandbox setup, argument parsing, then GUI or headless. */
 int
+#ifdef NS_CLASSIC_MAC
+ns_browser_main(int argc, char **argv)
+#else
 main(int argc, char **argv)
+#endif
 {
     ns_args_apply_end_of_options(&argc, argv);
 #ifdef G_OS_WIN32

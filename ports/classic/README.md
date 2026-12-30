@@ -1,8 +1,60 @@
 # Classic Mac OS on PowerPC
 
-This experimental Retro68 application opens CERN's World Wide Web project
-page over plain HTTP. Use public test pages only. There is no TLS,
-authentication or protection against modified responses.
+This experimental Retro68 port builds Weststar SDL Browser (and the earlier
+plain-HTTP reader and offline demo) for PowerPC Macs running Mac OS 9.
+
+## Build the full browser
+
+With the same prerequisites as the reader below, plus a trusted CA bundle
+(defaults to `/etc/ssl/certs/ca-certificates.crt`), enable `WESTSTAR_BROWSER`:
+
+```sh
+cmake -S ports/classic -B build-classic-browser -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$RETRO68/powerpc-apple-macos/cmake/retroppc.toolchain.cmake" \
+  -DWESTSTAR_MACSDK="$PWD/../weststar-sdk" -DWESTSTAR_BROWSER=ON \
+  -DCMAKE_BUILD_TYPE=MinSizeRel
+cmake --build build-classic-browser -j2 --target Weststar_APPL
+```
+
+Generate a private `Weststar.seed` with `python3 ports/classic/tls/seed.py
+Weststar.seed` and place it beside the application on the Mac. Missing or
+corrupt seeds are rejected at startup.
+
+Known differences and limitations:
+- AVIF, WebGL, audio playback, IPv6, HTTP/2 and incoming sockets are unavailable.
+- Only DejaVu Sans is embedded, so CJK codepoints render as fallback boxes.
+- `quickjs-stack.patch` pads QuickJS's five dynamic `alloca()` sites by 32 bytes
+  to work around a Retro68 GCC 16.1.0 bug where `alloca()` buffers start at
+  `r1+64`/`r1+80` while locals start 8 bytes earlier (`r31+56`/`r31+72`).
+- HFS profile storage lives in `Preferences:Weststar Profile`, using `~digest`
+  data files and `!digest` logical-name sidecars for long or case-sensitive names.
+- Verified in QEMU Mac OS 9.2.2; real PowerPC hardware is UNVERIFIED.
+
+### Full-browser verification on 2026-12-30
+
+- Local test page (external CSS, floated GIF, QuickJS DOM update
+  `Hello, PowerPC!`, 25-bar `<canvas>` sine wave, and keyboard form submit
+  `Tab` + `Return` → `Hello, Mac OS 9!`): all rendered cleanly.
+- Verified HTTPS (`https://example.com/` via Command-L): loaded without a
+  "Not secure" warning, rendering the SVG icon, English, shaped RTL Arabic and
+  French text; Command-Q exited cleanly to the Mac OS 9 desktop.
+- Default build (`http://info.cern.ch/hypertext/WWW/TheProject.html`): loaded
+  and displayed cleanly in QEMU Mac OS 9.2.2.
+- `ports/classic/tests/profile.c` (`ws_profile_test`, buildable with
+  `-DWESTSTAR_PROFILE_TEST=ON --target ProfileProbe_APPL`): Mac OS 9.2.2 guest
+  run returned `probe.status = 0`, verifying >31-char SHA-256 filenames,
+  `Case`/`case` distinction, `opendir`/`readdir`, overwriting `ws_rename`,
+  `ws_pread`/`ws_pwrite`, `ws_remove`, and SQLite rollback persistence.
+- `ports/classic/net/test_http.c` passed on host (`-std=c99 -Wall -Wextra -Werror`).
+- `WESTSTAR_READER=OFF` built cleanly; `WESTSTAR_READER=ON -DWESTSTAR_AUTOTEST=ON`
+  (including the `_Thread_local` check in `sdl/thread_probe.c`) returned
+  `probe.status = 0` in QEMU Mac OS 9.2.2.
+
+## Build the reader
+
+The earlier static reader opens CERN's World Wide Web project page over plain
+HTTP. Use public test pages only. There is no TLS, authentication or protection
+against modified responses.
 
 The main thread owns the Toolbox event loop, window and QuickDraw display.
 A cooperative Mac Thread Manager worker, started through SDL2, runs Open

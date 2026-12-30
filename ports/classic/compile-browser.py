@@ -63,7 +63,7 @@ def headers(name, dest, cache):
     run('bsdtar', 'xf', archive, '--strip-components', '1', '-C', folder)
 
 
-def generate(d):
+def generate(d, browser=False):
     def embed(src, out, symbol):
         run(sys.executable, 'scripts/embed-text.py', src, d / out, symbol)
 
@@ -85,6 +85,10 @@ def generate(d):
     template = Path('src/embedded/ns_icons.h.in').read_text()
     (d / 'ns_icons.h').write_text(template.replace('@ICON_INCLUDES@', '\n'.join(includes))
                                 .replace('@ICON_ROWS@', '\n'.join(rows)))
+    if browser:
+        run(sys.executable, "scripts/gen-safebrowsing-key.py", d / "ns_sb_key.h",
+            env=dict(os.environ, NS_SAFE_BROWSING_API_KEY=""))
+        return
     fonts = Path('src/fc/nsfc_bundled_fonts.h.in').read_text()
     (d / 'nsfc_bundled_fonts.h').write_text(fonts.replace('@BUNDLED_FONT_INCLUDES@', '')
                                            .replace('@BUNDLED_FONT_ROWS@', ''))
@@ -142,4 +146,8 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == '--embed':
+        os.chdir(ROOT)
+        generate(Path(sys.argv[2]), browser=True)
+    else:
+        main()

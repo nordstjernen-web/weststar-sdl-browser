@@ -14,6 +14,9 @@ string(REPLACE "diff_files = " "" patches "${patches}")
 string(REPLACE ", " ";" patches "${patches}")
 list(TRANSFORM patches PREPEND "${packages}/packagefiles/")
 list(APPEND patches "${CMAKE_CURRENT_LIST_DIR}/quickjs-classic.patch")
+# Retro68 GCC 16.1.0 aligns dynamic alloca() buffers to r1+64/r1+80 while
+# locals start 8 bytes earlier (r31+56/r31+72), overlapping QuickJS frames.
+list(APPEND patches "${CMAKE_CURRENT_LIST_DIR}/quickjs-stack.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${wrap}" ${patches})
 find_program(PATCH_EXECUTABLE patch REQUIRED)
 set(q "${CMAKE_CURRENT_BINARY_DIR}/quickjs")

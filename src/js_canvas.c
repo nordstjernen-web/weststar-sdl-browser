@@ -203,7 +203,7 @@ ns_image_bitmap_from_imagedata(JSContext *ctx, JSValueConst src,
     JSValue wv = JS_GetPropertyStr(ctx, src, "width");
     JSValue hv = JS_GetPropertyStr(ctx, src, "height");
     JSValue dv = JS_GetPropertyStr(ctx, src, "data");
-    int iw = 0, ih = 0;
+    int32_t iw = 0, ih = 0;
     JS_ToInt32(ctx, &iw, wv); JS_ToInt32(ctx, &ih, hv);
     JS_FreeValue(ctx, wv); JS_FreeValue(ctx, hv);
     if (iw <= 0 || ih <= 0 || iw > 32767 || ih > 32767) {
@@ -417,7 +417,7 @@ ns_window_create_image_bitmap(JSContext *ctx, JSValueConst this_val,
         return promise;
     }
     int crop = 0;
-    int sx = 0, sy = 0, rw = sw, rh = sh;
+    int32_t sx = 0, sy = 0, rw = sw, rh = sh;
     if (argc >= 5) {
         JS_ToInt32(ctx, &sx, argv[1]);
         JS_ToInt32(ctx, &sy, argv[2]);
@@ -746,7 +746,7 @@ ns_window_offscreen_canvas_ctor(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
     if (!js_from_ctx(ctx)) return JS_NULL;
     ns_node *el = ns_node_new_element(g_strdup("canvas"));
-    int w = 300, h = 150;
+    int32_t w = 300, h = 150;
     if (argc >= 1) JS_ToInt32(ctx, &w, argv[0]);
     if (argc >= 2) JS_ToInt32(ctx, &h, argv[1]);
     if (w < 0) w = 0;
@@ -2785,7 +2785,7 @@ ns_ctx_createImageData(JSContext *ctx, JSValueConst this_val,
 {
     (void)this_val;
     if (argc < 1) return JS_NULL;
-    int w = 0, h = 0;
+    int32_t w = 0, h = 0;
     if (JS_IsObject(argv[0]) && !JS_IsNumber(argv[0])) {
         JSValue wv = JS_GetPropertyStr(ctx, argv[0], "width");
         JSValue hv = JS_GetPropertyStr(ctx, argv[0], "height");
@@ -2810,7 +2810,7 @@ ns_ctx_getImageData(JSContext *ctx, JSValueConst this_val,
                     int argc, JSValueConst *argv)
 {
     if (argc < 4) return JS_NULL;
-    int sx = 0, sy = 0, sw = 0, sh = 0;
+    int32_t sx = 0, sy = 0, sw = 0, sh = 0;
     JS_ToInt32(ctx, &sx, argv[0]);
     JS_ToInt32(ctx, &sy, argv[1]);
     JS_ToInt32(ctx, &sw, argv[2]);
@@ -2886,17 +2886,17 @@ ns_ctx_putImageData(JSContext *ctx, JSValueConst this_val,
     JSValue wv = JS_GetPropertyStr(ctx, argv[0], "width");
     JSValue hv = JS_GetPropertyStr(ctx, argv[0], "height");
     JSValue dv = JS_GetPropertyStr(ctx, argv[0], "data");
-    int iw = 0, ih = 0;
+    int32_t iw = 0, ih = 0;
     JS_ToInt32(ctx, &iw, wv); JS_ToInt32(ctx, &ih, hv);
     JS_FreeValue(ctx, wv); JS_FreeValue(ctx, hv);
     if (iw <= 0 || ih <= 0) { JS_FreeValue(ctx, dv); return JS_UNDEFINED; }
     if (iw > 32767 || ih > 32767) { JS_FreeValue(ctx, dv); return JS_UNDEFINED; }
-    int dx = 0, dy = 0;
+    int32_t dx = 0, dy = 0;
     JS_ToInt32(ctx, &dx, argv[1]);
     JS_ToInt32(ctx, &dy, argv[2]);
     int64_t rx = 0, ry = 0, rw = iw, rh = ih;
     if (argc >= 7) {
-        int arx = 0, ary = 0, arw = 0, arh = 0;
+        int32_t arx = 0, ary = 0, arw = 0, arh = 0;
         JS_ToInt32(ctx, &arx, argv[3]);
         JS_ToInt32(ctx, &ary, argv[4]);
         JS_ToInt32(ctx, &arw, argv[5]);
@@ -3857,7 +3857,7 @@ ns_element_getContext(JSContext *ctx, JSValueConst this_val,
     ns_js *cjs = js_from_ctx(ctx);
     /* A canvas has one context type for life: the first getContext() wins. */
     JSValue kind_v = JS_GetPropertyStr(ctx, this_val, "__nd_context_kind");
-    int kind = 0;
+    int32_t kind = 0;
     JS_ToInt32(ctx, &kind, kind_v);
     JS_FreeValue(ctx, kind_v);
     if (webgl_version) {

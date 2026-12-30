@@ -24,6 +24,10 @@ file(COPY "${weststar_sdl2_SOURCE_DIR}/include/"
 find_program(PATCH_EXECUTABLE patch REQUIRED)
 execute_process(COMMAND "${PATCH_EXECUTABLE}" -s -p1 --batch --forward -i "${sdl_patch}"
     WORKING_DIRECTORY "${stage}" COMMAND_ERROR_IS_FATAL ANY)
+if(WESTSTAR_BROWSER AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdl/video.cmake")
+    include(sdl/video.cmake)
+    classic_video_patch("${stage}")
+endif()
 classic_copy_tree("${stage}" "${sdl_dir}")
 classic_copy_tree("${sdl_dir}/include" "${CMAKE_CURRENT_BINARY_DIR}/include/SDL2")
 
@@ -51,3 +55,6 @@ target_compile_definitions(weststar_sdl PRIVATE DYNAPI_NEEDS_DLOPEN HAVE_LIBC
     HAVE_MEMMOVE HAVE_MEMCMP HAVE_STRLEN HAVE_STRCMP HAVE_STRNCMP HAVE_STRCHR
     HAVE_STRRCHR HAVE_STRSTR HAVE_QSORT HAVE_VSNPRINTF)
 target_link_libraries(weststar_sdl PUBLIC m ThreadsLib)
+if(WESTSTAR_BROWSER AND COMMAND classic_video_sources)
+    classic_video_sources()
+endif()
