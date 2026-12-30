@@ -8,7 +8,7 @@ if(NOT LEXBOR_SOURCE_DIR)
     string(REPLACE "revision = " "" lexbor_revision "${lexbor_revision}")
     FetchContent_Declare(weststar_lexbor
         URL "https://codeload.github.com/lexbor/lexbor/tar.gz/${lexbor_revision}"
-        URL_HASH SHA256=9852ec1af4f3bb148ed13e8fd853863db1c509c59a27749eb33cdecfe5137465
+        URL_HASH SHA256=8a941236000c2733550dff676abb624bca97dea2d3ce24502d46f8486c1e6638
         SOURCE_SUBDIR source)
     FetchContent_MakeAvailable(weststar_lexbor)
     set(LEXBOR_SOURCE_DIR "${weststar_lexbor_SOURCE_DIR}")

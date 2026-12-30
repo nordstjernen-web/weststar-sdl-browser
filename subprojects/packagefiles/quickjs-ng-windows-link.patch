@@ -1,5 +1,5 @@
 diff --git a/meson.build b/meson.build
-index a444f10..33843c0 100644
+index 263d615..4d516dc 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -132,7 +132,9 @@ qjs_sys_deps = []
@@ -11,9 +11,9 @@ index a444f10..33843c0 100644
 +  qjs_sys_deps += dependency('threads', required: false)
 +endif
  qjs_sys_deps += dependency('dl', required: false)
- 
- qjs_srcs = files(
-@@ -312,6 +314,7 @@ qjsc_exe = executable(
+ if host_system == 'netbsd'
+   # malloc_usable_size is in libjemalloc
+@@ -326,6 +328,7 @@ qjsc_exe = executable(
  
    c_args: qjs_c_args,
    dependencies: [qjs_dep, qjs_libc_dep],
@@ -21,7 +21,7 @@ index a444f10..33843c0 100644
    install: true,
  )
  
-@@ -338,6 +341,7 @@ qjs_exe = executable(
+@@ -352,6 +355,7 @@ qjs_exe = executable(
    dependencies: [qjs_dep, qjs_libc_dep, mimalloc_dep],
    export_dynamic: true,
  

@@ -15,10 +15,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 # Codeload archives at the revisions in the git wraps.
 GIT_HASHES = {
-    'fe15d889cabeb574eda7ebb3047c3a0532324e14':
-        '9852ec1af4f3bb148ed13e8fd853863db1c509c59a27749eb33cdecfe5137465',
-    '664effea99bd2d0dcb22e7359e10c724dedf10f3':
-        'f533338cdb127f592a328f2b6e04cdfb680e92bd142ccc52ce320fdd10919934',
+    '9bca27e0e199267b4f9b1e3bd678a85184d09406':
+        '8a941236000c2733550dff676abb624bca97dea2d3ce24502d46f8486c1e6638',
+    '2d85f5fc89bd2ac79e73cd04f4e704f009893cb5':
+        '16bc37c18ded7d78429afe3968748da5754d972d886a3c24e2b7c33e65b2c727',
 }
 INCLUDES = ['zlib', 'quickjs-ng', 'sqlite3', 'curl/include', 'mbedtls/include',
             'lexbor/source', 'freetype2/include', 'sdl2/include', 'fribidi/lib',
