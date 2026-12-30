@@ -29,6 +29,18 @@ Weststar SDL Browser 1.0.4:
 * The build no longer stops with "library 'mfuuid' not found" on Linux when
   it is configured with `--auto-features=enabled`, as `arch-meson` does:
   Media Foundation is looked for only on Windows.
+* Dependencies: lexbor moves to master `9bca27e`: a faster URL parser,
+  corrected checks of international domain names, `<select>` elements that
+  keep the right option selected and no longer take quadratic time, and
+  fixes to `:disabled`, `:read-only`, `:empty` and other selectors.
+* Dependencies: quickjs-ng moves to master `2d85f5f`, after v0.19.0, with
+  a reference count fix and fixes to `DOMException`.
+* Dependencies: the original QuickJS (`-Djs_engine=quickjs`) moves to
+  master `f0fd61a`. It now has `RegExp.$1`, `RegExp.lastMatch` and the
+  other legacy statics, and the check for a failed allocation in the
+  regexp compiler that Weststar carried as a patch.
+* Dependencies: minimp3 `928adbc`, which corrects 8 kHz MP3 files with
+  mixed blocks, and the newest Public Suffix List (`fb7b2f6`).
 
 Weststar SDL Browser 1.0.3:
 ===========================

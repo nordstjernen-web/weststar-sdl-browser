@@ -17,9 +17,9 @@ is fetched and built.
 |---|---|---|
 | Source | [quickjs-ng/quickjs](https://github.com/quickjs-ng/quickjs) | [bellard/quickjs](https://github.com/bellard/quickjs), the original engine |
 | Wrap | `subprojects/quickjs-ng.wrap`; a system quickjs-ng is preferred when found | `subprojects/quickjs.wrap`, always the subproject |
-| Version | master `147d01c` (after v0.18.0) | release 2026-06-04, pinned by commit `3d5e064` |
+| Version | master `2d85f5f` (after v0.19.0) | master `f0fd61a` (2026-12-28) |
 | Local patches | Windows link fix; test262 conformance fixes; locale-independent `JSON.parse` numbers; regexp first-character search, extended to `^`-anchored patterns and character classes; V8-worded TypeErrors; legacy `RegExp.$1`…`$9`, `lastMatch`, `leftContext`, `rightContext` statics; no `transfer()` of externally managed buffers; `JS_RepointArrayBuffer`; `JS_ResetGlobalLexicals` | `Array.prototype.sort` always calls the comparator; no `transfer()` of externally managed buffers |
-| `about:northstar` | `JavaScript (quickjs-ng) 0.18.0` | `JavaScript (QuickJS) 2026-06-04` |
+| `about:northstar` | `JavaScript (quickjs-ng) 0.19.0` | `JavaScript (QuickJS) 2026-06-04` |
 | CI | every workflow | none; build it locally (see below) |
 
 Both builds carry the same Web API surface. The engine — `src/js.c` and its
@@ -31,8 +31,8 @@ against each other: speed, memory, conformance and build cost.
 
 ## How the original engine is built
 
-`subprojects/quickjs.wrap` pins the upstream repository at the commit that
-made the 2026-06-04 release. Upstream ships only a Makefile, so the wrap's
+`subprojects/quickjs.wrap` pins the upstream repository at a commit of its
+master, after the 2026-06-04 release. Upstream ships only a Makefile, so the wrap's
 `patch_directory` lays `subprojects/packagefiles/quickjs/meson.build` over
 the checkout. It compiles the library objects the Makefile builds
 (`quickjs.c`, `dtoa.c`, `libregexp.c`, `libunicode.c`, `cutils.c`) with the
@@ -55,9 +55,6 @@ the linear memory's address into a new buffer that nothing detaches when the
 memory grows or its instance is freed, and any other length calls the
 missing free function. quickjs-ng takes the same fix as
 `quickjs-ng-external-buffer-transfer.patch`.
-`quickjs-regexp-backpatch-oom.patch`: the regexp compiler checks its
-bytecode buffer for an allocation failure before it back-patches a jump
-offset, as quickjs-ng does; unpatched, it wrote outside the buffer.
 `quickjs-date-parse-unicode-space.patch`: `Date.parse` reads every white
 space character as a space, as V8 does. `toLocaleString` puts U+202F and
 U+00A0 in dates; upstream turned them into `x`, so such a string did not
@@ -109,12 +106,6 @@ bytecode is not interchangeable, so the original engine keeps its cache in
   `Iterator.zip`/`zipKeyed` statics and `chunks`, `windows`, `join` and
   `includes` iterator methods, and the immutable-`ArrayBuffer` methods.
   Northstar Web Browser's own code and polyfills use none of them.
-- **Legacy RegExp statics.** `RegExp.$1`…`$9`, `RegExp.lastMatch`,
-  `lastParen`, `leftContext`, `rightContext` and `input` (with their
-  `$&`, `$+`, `` $` ``, `$'` and `$_` aliases) exist only in the quickjs-ng
-  build, through `quickjs-ng-regexp-legacy-statics.patch`. Every browser
-  engine has them and older code still reads them: the WSL benchmark of
-  JetStream 2 lexes with `RegExp.lastMatch`.
 - **WebAssembly memory created in JavaScript.** quickjs-ng moves the
   `ArrayBuffer` of a `WebAssembly.Memory` onto the instance's linear
   memory when a module imports it (`JS_RepointArrayBuffer`, from

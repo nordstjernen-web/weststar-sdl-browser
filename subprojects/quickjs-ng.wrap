@@ -1,6 +1,6 @@
 [wrap-git]
 url = https://github.com/quickjs-ng/quickjs.git
-revision = 664effea99bd2d0dcb22e7359e10c724dedf10f3
+revision = 2d85f5fc89bd2ac79e73cd04f4e704f009893cb5
 depth = 1
 # muon applies diff_files only alongside a patch_directory; see
 # packagefiles/quickjs-ng/northstar-overlay.txt.

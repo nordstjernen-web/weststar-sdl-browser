@@ -6,7 +6,7 @@ file(STRINGS "${wrap}" revision REGEX "^revision = ")
 string(REPLACE "revision = " "" revision "${revision}")
 FetchContent_Declare(weststar_qjs
     URL "https://codeload.github.com/quickjs-ng/quickjs/tar.gz/${revision}"
-    URL_HASH SHA256=f533338cdb127f592a328f2b6e04cdfb680e92bd142ccc52ce320fdd10919934
+    URL_HASH SHA256=16bc37c18ded7d78429afe3968748da5754d972d886a3c24e2b7c33e65b2c727
     SOURCE_SUBDIR src)
 FetchContent_MakeAvailable(weststar_qjs)
 file(STRINGS "${wrap}" patches REGEX "^diff_files = ")

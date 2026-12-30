@@ -1,9 +1,9 @@
 --- a/meson.build
 +++ b/meson.build
-@@ -136,6 +136,20 @@
-   qjs_sys_deps += dependency('threads', required: false)
+@@ -141,6 +141,20 @@
+   jemalloc_dep = cc.find_library('jemalloc', required: true)
+   qjs_sys_deps += jemalloc_dep
  endif
- qjs_sys_deps += dependency('dl', required: false)
 +# Atomics on 64-bit integers are calls into libatomic where the CPU has no
 +# 8-byte compare-and-swap, such as an 80486.
 +if cc.get_id() != 'msvc' and not cc.links('''
