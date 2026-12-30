@@ -4,5 +4,5 @@ resource 'SIZE' (-1) {
     backgroundAndForeground, dontGetFrontClicks, ignoreChildDiedEvents, is32BitCompatible,
     notHighLevelEventAware, onlyLocalHLEvents, notStationeryAware, dontUseTextEditServices,
     reserved, reserved, reserved,
-    16 * 1024 * 1024, 8 * 1024 * 1024
+    64 * 1024 * 1024, 32 * 1024 * 1024
 };

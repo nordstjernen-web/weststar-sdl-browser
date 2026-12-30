@@ -25,7 +25,9 @@
 #  include <commdlg.h>
 #  include <SDL_syswm.h>
 #else
-#  include <dirent.h>
+#  ifndef NS_NO_DIRENT
+#    include <dirent.h>
+#  endif
 #  include <sys/stat.h>
 #  include <sys/time.h>
 #  include <unistd.h>
@@ -523,6 +525,10 @@ ns_sdl2_EnumerateDirectory(const char *path,
                            SDL_EnumerateDirectoryCallback callback,
                            void *userdata)
 {
+#ifdef NS_NO_DIRENT
+    (void)path; (void)callback; (void)userdata;
+    return ns_sdl2_SetError("Directory enumeration unavailable");
+#else
     DIR *dir = opendir(path);
     if (!dir)
         return ns_sdl2_SetError("could not list %s: %s", path, strerror(errno));
@@ -535,6 +541,7 @@ ns_sdl2_EnumerateDirectory(const char *path,
     }
     closedir(dir);
     return r != SDL_ENUM_FAILURE;
+#endif
 }
 
 /* As SDL3's, the missing folders above it too. */

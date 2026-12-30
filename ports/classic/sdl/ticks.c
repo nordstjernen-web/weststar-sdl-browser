@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Classic Mac OS clock for SDL's single-threaded configuration.
- * No timer callback thread. Event deadlines still need a running clock. */
 #include <Events.h>
-#include <OSUtils.h>
+#include "thread_manager.h"
 #include <SDL2/SDL_timer.h>
 
 enum { ticks_per_second = 60 };
@@ -34,6 +32,8 @@ Uint64 SDL_GetTicks64(void)
 
 void SDL_Delay(Uint32 ms)
 {
-    LONGINT final_tick;
-    Delay((LONGINT)(((Uint64)ms * ticks_per_second + 999) / 1000), &final_tick);
+    Uint64 start = SDL_GetTicks64();
+    do {
+        YieldToAnyThread();
+    } while (SDL_GetTicks64() - start < ms);
 }

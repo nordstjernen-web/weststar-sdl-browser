@@ -1,0 +1,38 @@
+--- a/include/SDL_config_minimal.h
++++ b/include/SDL_config_minimal.h
+@@ -80,8 +80,9 @@
+ /* Enable the stub shared object loader (src/loadso/dummy/\*.c) */
+ #define SDL_LOADSO_DISABLED 1
+
+-/* Enable the stub thread support (src/thread/generic/\*.c) */
+-#define SDL_THREADS_DISABLED    1
++/* Weststar classic Mac OS port */
++#define SDL_THREAD_CLASSIC 1
++#define HAVE_GCC_ATOMICS 1
+
+ /* Enable the stub timer support (src/timer/dummy/\*.c) */
+ #define SDL_TIMERS_DISABLED 1
+--- a/src/thread/SDL_thread_c.h
++++ b/src/thread/SDL_thread_c.h
+@@ -26,7 +26,9 @@
+ #include "SDL_thread.h"
+
+ /* Need the definitions of SYS_ThreadHandle */
+-#ifdef SDL_THREADS_DISABLED
++#if defined(SDL_THREAD_CLASSIC)
++typedef Uint32 SYS_ThreadHandle;
++#elif defined(SDL_THREADS_DISABLED)
+ #include "generic/SDL_systhread_c.h"
+ #elif defined(SDL_THREAD_PTHREAD)
+ #include "pthread/SDL_systhread_c.h"
+--- a/src/thread/generic/SDL_sysmutex.c
++++ b/src/thread/generic/SDL_sysmutex.c
+@@ -119,7 +119,7 @@
+          We set the locking thread id after we obtain the lock
+          so unlocks from other threads will fail.
+          */
+-        retval = SDL_SemWait(mutex->sem);
++        retval = SDL_SemTryWait(mutex->sem);
+         if (retval == 0) {
+             mutex->owner = this_thread;
+             mutex->recursive = 0;

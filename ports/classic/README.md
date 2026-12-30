@@ -1,63 +1,79 @@
 # Classic Mac OS on PowerPC
 
-This experimental port has two independent build targets.
+This experimental Retro68 application opens CERN's World Wide Web project
+page over plain HTTP. Use public test pages only. There is no TLS,
+authentication or protection against modified responses.
 
-* The **offline test application** runs a fixed document through Weststar's
-  HTML parser and DOM. It evaluates a fixed expression through Weststar's
-  QuickJS-ng adapters, copies its result into a text node and draws the
-  star with Weststar's rasterizer on an SDL2 surface. A native window
-  displays the pixels and three text runs using QuickDraw.
-* The **browser compile check** builds the engine and SDL frontend as
-  PowerPC objects for classicposix. Linking a browsing application is
-  still outstanding. The targets use different C libraries and ABIs.
-  Keep their objects separate.
+The main thread owns the Toolbox event loop, window and QuickDraw display.
+A cooperative Mac Thread Manager worker, started through SDL2, runs Open
+Transport, Lexbor, Weststar's CSS cascade, layout, text and paint code.
+SDL2 supplies an in-memory surface and synchronization. Weststar's nstext
+uses FreeType, FriBidi, HarfBuzz and an embedded DejaVu Sans font.
 
-## Build the offline application
+## Build the reader
 
-On a host with CMake 3.24+, Ninja, GNU patch and a working Retro68
-PowerPC SDK, set RETRO68 to the toolchain prefix. From the Weststar root:
+Use CMake 3.24+, Ninja, GNU patch, hfsutils, Python 3 and Retro68 with its PowerPC
+C and C++ toolchains. Set RETRO68 to the toolchain prefix. From the
+Weststar root, prepare a fresh copy of the Open Transport SDK for GCC.
 
 ```sh
+git clone https://github.com/clang-retro/mac-sdk.git ../mac-sdk
+git -C ../mac-sdk checkout 6e75d822a98b8a79c635b71a946d223e7592856e
+python3 ports/classic/net/prepare-sdk.py ../mac-sdk ../weststar-sdk
 cmake -S ports/classic -B build-classic -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$RETRO68/powerpc-apple-macos/cmake/retroppc.toolchain.cmake" \
-  -DCMAKE_BUILD_TYPE=MinSizeRel
-cmake --build build-classic -j2
+  -DWESTSTAR_MACSDK="$PWD/../weststar-sdk" -DCMAKE_BUILD_TYPE=MinSizeRel
+cmake --build build-classic -j2 --target Weststar_APPL
 file build-classic/Weststar.APPL
 ```
 
-CMake downloads checksum-pinned SDL2, Lexbor, QuickJS-ng and zlib sources.
-To build offline, point FETCHCONTENT_SOURCE_DIR_WESTSTAR_SDL2,
-LEXBOR_SOURCE_DIR, FETCHCONTENT_SOURCE_DIR_WESTSTAR_QJS and
-FETCHCONTENT_SOURCE_DIR_WESTSTAR_ZLIB at the corresponding unmodified
-source directories. QuickJS-ng patches apply to a build-local copy.
+CMake downloads checksum-pinned dependencies. For offline builds set
+LEXBOR_SOURCE_DIR and FETCHCONTENT_SOURCE_DIR_WESTSTAR_ followed by
+SDL2, QJS, ZLIB, HARFBUZZ, FREETYPE2, FRIBIDI and DEJAVU to the
+corresponding unpacked source trees. Patches apply to build-local copies.
 
-Transfer Weststar.bin as a binary file and decode MacBinary on the Mac,
-or mount Weststar.dsk. Open Weststar. The expected window has a turquoise
-star, a heading, the decoded ampersand in “PowerPC & Mac OS 9” and a
-footer containing “QuickJS”. Command-Q exits.
+Transfer Weststar.bin as binary and decode MacBinary on the Mac, or
+mount Weststar.dsk. Open Weststar on a Mac with TCP/IP configured.
 
-The application uses manual positions, single-threaded SDL2 dummy video
-and a Toolbox event loop. It has no address field, web DOM bindings,
-CSS layout, network or user scripts. Its deterministic JS seed exists
-only for this fixed offline test. Never run external content with it.
+* Click links, Back or Reload. Command-[ and Command-R also work.
+* Click the address or use Command-L. Type an entire http:// URL and
+  press Return. Command-A selects all, Escape cancels.
+* Use Up, Down, Space, Page Up, Page Down, Home or End. Command-Q quits.
 
-## Automated guest check
+This is a static reader. It accepts uncompressed HTTP 200 text/html
+responses under 128 KiB without chunked encoding. No redirects, cookies,
+forms submission, images, external stylesheets, media or page scripts.
+It reads inline styling and the first style element. The worker yields
+during network waits. Layout and paint can still delay input. Navigation
+is serialized, and closing waits for the current operation.
 
-Use a separate build directory with the same toolchain, adding
-`-DWESTSTAR_AUTOTEST=ON`. With a configured classicposix checkout and
-a private RunProbe boot image, from that checkout run:
+## Tests
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror ports/classic/net/{http,test_http}.c -o test-http
+./test-http
+```
+
+Configure a separate reader build with WESTSTAR_AUTOTEST=ON. In a
+configured classicposix checkout with a private RunProbe boot image,
+use a new results directory and an absolute TEST_BUILD path.
 
 ```sh
 . ./env.sh
-tests/run-guest --timeout 240 "$TEST_BUILD/Weststar.bin" "$NEW_RESULTS"
+tests/run-guest --net --mem 512 --timeout 360 "$TEST_BUILD/Weststar.bin" "$NEW_RESULTS"
 test "$(cat "$NEW_RESULTS/probe.status")" = 0
 ```
 
-Use a fresh test volume and result directory every time. The test closes
-after 900 Mac ticks. A missing result is a failure. Nonzero results
-identify parser/DOM (1–2), graphics world or drawing (3–4), window or
-update (5), SDL startup (6), CopyBits (7) or JavaScript (8). Verify the
-appearance separately with a screenshot.
+The test checks thread identity, thread-local storage, synchronization,
+joining, page loading and dark pixels. Check appearance separately.
+Command-Q finishes the test early. Otherwise it exits 5,400 Mac ticks
+after the last completed request. Missing status is a failure.
+
+## Offline demo
+
+Set WESTSTAR_READER=OFF to build the earlier fixed star and DOM demo.
+It needs no Open Transport SDK. Its deterministic QuickJS-ng test runs
+only a built-in expression. Never use this seed for external scripts.
 
 ## Compile the browser with classicposix
 
@@ -81,9 +97,32 @@ The archive contains Weststar objects only. The third-party headers
 suffice for this compile check. A full link needs libraries built for
 the same ABI, including the patched JavaScript engine, networking,
 text shaping, image decoding and storage libraries. Do not link
-the stock Retro68 offline test libraries into classicposix.
+the stock Retro68 libraries into classicposix.
 
-## Evidence and next steps
+## Verification on 2026-12-30
+
+The reader was built with Retro68 GCC 16.1.0 and local dependency
+source overrides. The CMake configure command above also completed with
+fresh downloads. In QEMU running Mac OS 9.2, the guest check above
+returned 0 after Command-R and Command-Q. The HTTP tests exited 0.
+The normal build opened the same page. Real hardware is UNVERIFIED.
+
+To repeat the interaction check, press Space on the project page,
+click History, press Backspace, then use Command-L to enter
+`http://info.cern.ch/`. The observed headings included “World Wide
+Web” and “History to date”. The first page showed 2,217 bytes.
+On the final interactive run, `strings "$NEW_RESULTS/net.pcap" | grep -E
+'^GET |^HTTP/1.1 200'` showed requests for TheProject.html,
+History.html, TheProject.html and /, each followed by HTTP/1.1 200 OK.
+
+The disk packaging step checks the MacBinary data and resource forks
+after a round trip through HFS. On the reader build, `hmount
+build-classic/Weststar.dsk && hls -l && humount` showed a 7,341,425-byte
+data fork and a 428-byte resource fork. On an earlier build, the same
+command on Rez's original image showed 7,253,504 bytes and no resource
+fork even though the input PEF had 7,345,666 bytes.
+
+### Earlier offline demo and compile check
 
 On 2026-12-30 with Weststar f9fb1c5 and Retro68 GCC 16.1.0, the
 CMake commands above produced a PowerPC PEF executable. In a QEMU
@@ -100,12 +139,3 @@ Comparing undefined and defined symbols from
 `powerpc-apple-macos-nm -g *.o` in the resolved directory left
 `pthread_create`, `SDL_CreateThread` and `SDL_CreateThreadWithStackSize`
 among the external references. This was an object audit, not a link.
-
-Before trying a browser window, provide real scheduling for
-src/sdl/enginethread.c and src/plat/ns_job.c, and handle the POSIX
-diagnostic thread in src/threaddump.c. The offline test selects SDL's
-generic thread implementation. Its SDL_SYS_CreateThread returns an
-unsupported error in SDL2 src/thread/generic/SDL_systhread.c. Running
-the full browser with this backend is UNVERIFIED. A real SDL video
-and input backend, a working filesystem, trusted TLS roots and a
-production entropy source are also needed for browsing.

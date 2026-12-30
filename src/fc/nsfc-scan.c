@@ -790,7 +790,9 @@ default_config(void)
             config->sets[FcSetSystem] = FcFontSetCreate();
             config->sets[FcSetApplication] = FcFontSetCreate();
             if (config->sets[FcSetSystem] && config->sets[FcSetApplication]) {
+#ifndef NS_BUNDLED_FONTS_ONLY
                 scan_system_locked(config->sets[FcSetSystem]);
+#endif
                 scan_bundled_locked(config->sets[FcSetSystem]);
                 g_config = config;
             } else {

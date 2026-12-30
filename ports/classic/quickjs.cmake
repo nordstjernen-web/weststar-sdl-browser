@@ -18,12 +18,13 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${wrap}" ${patch
 find_program(PATCH_EXECUTABLE patch REQUIRED)
 set(q "${CMAKE_CURRENT_BINARY_DIR}/quickjs")
 # Keep even a user-provided source tree pristine. Always patch a fresh copy.
-file(MAKE_DIRECTORY "${q}")
-file(COPY "${weststar_qjs_SOURCE_DIR}/" DESTINATION "${q}" PATTERN ".git" EXCLUDE)
+set(stage "${CMAKE_CURRENT_BINARY_DIR}/patch-stage/qjs")
+file(COPY "${weststar_qjs_SOURCE_DIR}/" DESTINATION "${stage}" PATTERN ".git" EXCLUDE)
 foreach(patch IN LISTS patches)
     execute_process(COMMAND "${PATCH_EXECUTABLE}" -s -p1 --batch --forward -i "${patch}"
-        WORKING_DIRECTORY "${q}" COMMAND_ERROR_IS_FATAL ANY)
+        WORKING_DIRECTORY "${stage}" COMMAND_ERROR_IS_FATAL ANY)
 endforeach()
+classic_copy_tree("${stage}" "${q}")
 add_library(weststar_js STATIC ${q}/quickjs.c ${q}/dtoa.c ${q}/libregexp.c ${q}/libunicode.c)
 target_include_directories(weststar_js PUBLIC "${q}")
 target_compile_options(weststar_js PRIVATE -funsigned-char)

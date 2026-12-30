@@ -46,12 +46,12 @@ set_source_files_properties("${html_src}/css.c" PROPERTIES
     COMPILE_DEFINITIONS NS_SDL2
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/include/SDL2")
 
-# This viewer runs on a single thread. Keep nscore's atomics, with no
-# scheduler call in the spin loop.
+# Give the cooperative thread holding an nscore lock a chance to run.
 if(CMAKE_SYSTEM_NAME STREQUAL "RetroPPC")
     set_source_files_properties(
         "${html_src}/core/ns-error.c"
+        "${html_src}/core/ns-path.c"
         "${html_src}/core/ns-log.c"
         "${html_src}/core/ns-strfuncs.c"
-        PROPERTIES COMPILE_OPTIONS "-Dsched_yield()=((void)0)")
+        PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_LIST_DIR}/yield.h")
 endif()
