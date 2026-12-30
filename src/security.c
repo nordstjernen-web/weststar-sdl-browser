@@ -8,6 +8,9 @@
 #define _GNU_SOURCE
 #endif
 #include "security.h"
+#ifdef NS_CLASSIC_MAC
+#include "classic_random.h"
+#endif
 #include "plat/ns_sys.h"
 #include "plat/ns_fs.h"
 #include "plat/ns_plat.h"
@@ -170,6 +173,9 @@ gboolean
 ns_security_csprng_fill(void *buf, gsize len)
 {
     if (!buf || len == 0) return TRUE;
+#ifdef NS_CLASSIC_MAC
+    return weststar_random(buf, len) == 0;
+#endif
 #if defined(G_OS_WIN32) && _WIN32_WINNT >= 0x0600
     if (BCryptGenRandom(NULL, (PUCHAR)buf, (ULONG)len,
                         BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0)

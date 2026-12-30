@@ -1,0 +1,34 @@
+--- a/cutils.h
++++ b/cutils.h
+@@ -904,7 +904,7 @@
+
+ /* Cross-platform threading APIs. */
+
+-#if defined(EMSCRIPTEN) || defined(__wasi__) || defined(__DJGPP) || defined(QJS_FREERTOS)
++#if defined(WESTSTAR_CLASSIC) || defined(EMSCRIPTEN) || defined(__wasi__) || defined(__DJGPP) || defined(QJS_FREERTOS)
+
+ #define JS_HAVE_THREADS 0
+
+@@ -1898,7 +1898,10 @@
+ }
+ #else
+ static inline uint64_t js__hrtime_ns(void) {
+-#if defined(__DJGPP)
++#if defined(WESTSTAR_CLASSIC)
++  extern uint64_t SDL_GetTicks64(void);
++  return SDL_GetTicks64() * 1000000;
++#elif defined(__DJGPP)
+   struct timeval tv;
+   if (gettimeofday(&tv, NULL))
+     abort();
+@@ -1932,6 +1935,9 @@
+ static inline int js__random_bytes(void *buf, size_t len) {
+     uint8_t *p = buf;
+-#if defined(_WIN32)
++#if defined(WESTSTAR_BROWSER)
++    extern int weststar_random(void *, size_t);
++    return weststar_random(p, len);
++#elif defined(_WIN32)
+     typedef BOOLEAN NTAPI rtl_gen_random(PVOID buf, ULONG len);
+     static void *volatile cached_fp;
+     rtl_gen_random *fn;

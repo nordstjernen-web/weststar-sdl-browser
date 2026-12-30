@@ -2827,6 +2827,11 @@ ns_net_available_memory_bytes(void)
     size_t len = sizeof mem;
     if (sysctlbyname("hw.memsize", &mem, &len, NULL, 0) == 0 && mem > 0)
         return (guint64)mem;
+#elif defined(NS_CLASSIC_MAC)
+    extern long FreeMem(void);
+    long free_bytes = FreeMem();
+    if (free_bytes > 0)
+        return (guint64)free_bytes;
 #elif defined(_SC_AVPHYS_PAGES) && defined(_SC_PAGESIZE)
     long pages = sysconf(_SC_AVPHYS_PAGES);
     long psize = sysconf(_SC_PAGESIZE);

@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(NS_NO_SIGQUIT)
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -178,7 +178,7 @@ ns_thread_dump_dispatch(void *arg)
 void
 ns_thread_dump_install_signal(const char *label)
 {
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(NS_NO_SIGQUIT)
     if (g_sig_pipe[0] >= 0)
         return;
     int fds[2];
