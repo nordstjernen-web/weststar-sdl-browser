@@ -620,6 +620,8 @@ ns_js_document_origin_is_opaque(const ns_js *js)
 
 static gboolean ns_node_sandbox_blocks_target(ns_js *js, const ns_node *node,
                                               const char *target);
+static gboolean ns_js_caller_may_target(ns_js *js, JSContext *ctx,
+                                        const char *target);
 
 /* True when an enclosing sandboxed iframe lacks allow-forms. */
 static gboolean
@@ -12659,7 +12661,18 @@ ns_audio_context_build(JSContext *ctx, double sample_rate)
     JSValue a = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, a, "sampleRate", JS_NewFloat64(ctx, sample_rate));
     JS_SetPropertyStr(ctx, a, "currentTime", JS_NewFloat64(ctx, 0.0));
-    JS_SetPropertyStr(ctx, a, "state", JS_NewString(ctx, "running"));
+    /* "state" and the internal "_ct" are defined non-configurable so a page
+     * cannot replace them with accessors. The teardown path (ns_wa_set_state,
+     * ns_wa_close in webaudio.c) writes "state"/"_ct" with JS_SetProperty and
+     * reads "state" back; were either an accessor, that getter/setter would
+     * run page script in the middle of close(), which can re-enter close()
+     * and free the context's realtime record while the outer call is still
+     * using it (use-after-free and double free). They stay writable so the
+     * engine can still update them as a plain data property. */
+    JS_DefinePropertyValueStr(ctx, a, "state", JS_NewString(ctx, "running"),
+                              JS_PROP_WRITABLE | JS_PROP_ENUMERABLE);
+    JS_DefinePropertyValueStr(ctx, a, "_ct", JS_NewFloat64(ctx, 0.0),
+                              JS_PROP_WRITABLE);
     JS_SetPropertyStr(ctx, a, "baseLatency", JS_NewFloat64(ctx, 0.02));
     JS_SetPropertyStr(ctx, a, "outputLatency", JS_NewFloat64(ctx, 0.02));
     JS_SetPropertyStr(ctx, a, "destination",
@@ -18419,6 +18432,14 @@ ns_window_open_method(JSContext *ctx, JSValueConst this_val,
             JS_FreeCString(ctx, url);
             return ns_throw_dom_exception(ctx, "SyntaxError", 12,
                                           "window.open: invalid URL");
+        }
+        /* Whatever window.open names, this page is what it replaces. */
+        if (!ns_js_caller_may_target(js, ctx, "_blank")) {
+            if (js->log_cb)
+                js->log_cb("Blocked a popup: the frame's sandbox does not "
+                           "allow it", js->log_user_data);
+            JS_FreeCString(ctx, url);
+            return JS_NULL;
         }
         if (!ns_js_has_transient_activation(js)) {
             if (js->log_cb) {
@@ -59545,6 +59566,29 @@ ns_js_caller_iframe(ns_js *js, JSContext *ctx)
     return NULL;
 }
 
+/* Whether the calling script may navigate target ("_top" or "_blank"):
+ * the sandbox of the frame it runs in decides. */
+static gboolean
+ns_js_caller_may_target(ns_js *js, JSContext *ctx, const char *target)
+{
+    if (js && ns_js_realm_detached(js, JS_GetCallerRealmOrNull(ctx)))
+        return FALSE;
+    const ns_node *iframe = ns_js_caller_iframe(js, ctx);
+    if (iframe) return !ns_node_sandbox_blocks_target(js, iframe, target);
+    if (!js || !js->frame_contexts ||
+        !ns_js_caller_unknown(js, JS_GetCallerRealmOrNull(ctx)))
+        return TRUE;
+    /* No script on the stack: a native function passed as a callback, by
+     * the page or by a frame.  Any frame that may not do this decides it
+     * for all. */
+    GHashTableIter it;
+    gpointer frame;
+    g_hash_table_iter_init(&it, js->frame_contexts);
+    while (g_hash_table_iter_next(&it, &frame, NULL))
+        if (ns_node_sandbox_blocks_target(js, frame, target)) return FALSE;
+    return TRUE;
+}
+
 /* The Location object here is the top-level page's: a frame's own
  * location is a per-realm stub.  A sandboxed frame may only navigate the
  * top-level page with allow-top-navigation, or with
@@ -59552,28 +59596,7 @@ ns_js_caller_iframe(ns_js *js, JSContext *ctx)
 static gboolean
 ns_location_top_nav_allowed(ns_js *js, JSContext *ctx)
 {
-    if (js && ns_js_realm_detached(js, JS_GetCallerRealmOrNull(ctx)))
-        return FALSE;
-    const ns_node *iframe = ns_js_caller_iframe(js, ctx);
-    if (!iframe) {
-        if (!js || !js->frame_contexts ||
-            !ns_js_caller_unknown(js, JS_GetCallerRealmOrNull(ctx)))
-            return TRUE;
-        /* No script on the stack: a native function passed as a callback,
-         * by the page or by a frame.  Any frame that may not do this
-         * decides it for all. */
-        GHashTableIter it;
-        gpointer frame;
-        g_hash_table_iter_init(&it, js->frame_contexts);
-        while (g_hash_table_iter_next(&it, &frame, NULL))
-            if (ns_node_sandbox_blocks_target(js, frame, "_top")) return FALSE;
-        return TRUE;
-    }
-    unsigned sb = ns_iframe_effective_sandbox(iframe);
-    if (!(sb & NS_SANDBOX_ACTIVE) || (sb & NS_SANDBOX_ALLOW_TOP_NAV))
-        return TRUE;
-    return (sb & NS_SANDBOX_ALLOW_TOP_NAV_UA) &&
-           ns_js_has_transient_activation(js);
+    return ns_js_caller_may_target(js, ctx, "_top");
 }
 
 static JSValue
@@ -65330,8 +65353,11 @@ ns_node_sandbox_blocks_target(ns_js *js, const ns_node *node,
 {
     unsigned sb = ns_iframe_effective_sandbox(node);
     if (!(sb & NS_SANDBOX_ACTIVE)) return FALSE;
-    if (g_ascii_strcasecmp(target, "_blank") == 0)
-        return !(sb & NS_SANDBOX_ALLOW_POPUPS);
+    /* There are no popup windows: what would open one replaces the page.
+     * A popup therefore needs leave to navigate the page as well. */
+    if (g_ascii_strcasecmp(target, "_blank") == 0 &&
+        !(sb & NS_SANDBOX_ALLOW_POPUPS))
+        return TRUE;
     return !(sb & NS_SANDBOX_ALLOW_TOP_NAV) &&
            !((sb & NS_SANDBOX_ALLOW_TOP_NAV_UA) &&
              ns_js_has_transient_activation(js));
