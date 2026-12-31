@@ -2610,6 +2610,7 @@ static gpointer
 save_page_worker(gpointer data)
 {
     SavePage *c = data;
+    ns_security_confine_content_thread();
     GError *err = NULL;
     ns_response *resp = ns_net_fetch_blocking(c->url, NULL, &err);
     if (resp && resp->final_url && !save_page_url_allowed(resp->final_url)) {

@@ -5873,10 +5873,12 @@ ns_fetch_sync_hop(const char *url, const char *top_url, const char *method,
         cookies_allowed = FALSE;
     /* The same holds for the document that makes the request: a cross-site
      * frame asking for a resource on its embedder's site is third-party by
-     * initiator, even though the target matches the top-level site. */
+     * initiator, even though the target matches the top-level site.  So is
+     * a document without a web origin: a sandboxed or data: frame. */
     if (cookies_allowed && cookie_policy == NS_COOKIE_FIRST_PARTY &&
-        !top_level_nav && top_url && ns_url_is_http_or_https(top_url) &&
-        !ns_url_is_same_site(top_url, url))
+        !top_level_nav && top_url &&
+        (!ns_url_is_http_or_https(top_url) ||
+         !ns_url_is_same_site(top_url, url)))
         cookies_allowed = FALSE;
     /* Cookies carry no SameSite attribute here, so treat them all as
      * SameSite=Lax: a cross-site initiator only gets them sent on safe
@@ -7442,14 +7444,15 @@ ns_net_set_blob_resolver(ns_net_blob_resolver resolver, gpointer user_data)
     g_blob_resolver_ud = user_data;
 }
 
-/* Resolves a blob: URL through the registered resolver; NULL if unknown. */
+/* Resolves a blob: URL through the registered resolver for the document
+ * whose origin is requester (NULL: the browser itself); NULL if unknown. */
 static GBytes *
-ns_net_resolve_blob(const char *url, char **out_type)
+ns_net_resolve_blob(const char *url, const char *requester, char **out_type)
 {
     if (out_type) *out_type = NULL;
     if (!g_blob_resolver || !url || !g_str_has_prefix(url, "blob:"))
         return NULL;
-    return g_blob_resolver(url, out_type, g_blob_resolver_ud);
+    return g_blob_resolver(url, requester, out_type, g_blob_resolver_ud);
 }
 
 /* blob: URLs embed the origin that created them ("blob:<origin>/<uuid>");
@@ -7460,30 +7463,42 @@ ns_net_blob_origin_allowed(const char *url, const char *top_url)
     if (!top_url || !*top_url) return TRUE;
     g_autofree char *blob_origin = ns_url_origin_from(url);
     g_autofree char *top_origin = ns_url_origin_from(top_url);
-    /* Neither is a web origin (e.g. a file: page and its own blobs). */
+    /* Neither is a web origin (e.g. a file: page and its own blobs): the
+     * resolver compares the document that made the blob. */
     if (!blob_origin && !top_origin) return TRUE;
     return ns_origin_equal(blob_origin, top_origin);
 }
 
 /* Resolves a blob: URL only if the requesting document shares its origin. */
 GBytes *
-ns_net_resolve_blob_for(const char *url, const char *top_url, char **out_type)
+ns_net_resolve_blob_for(const char *url, const ns_fetch_policy *policy,
+                        char **out_type)
 {
     if (out_type) *out_type = NULL;
-    if (!url || !ns_net_blob_origin_allowed(url, top_url)) return NULL;
-    return ns_net_resolve_blob(url, out_type);
+    const char *doc = ns_fetch_policy_is_opaque(policy)
+        ? NULL : ns_fetch_policy_document_url(policy);
+    if (!url || !policy ||
+        !ns_net_blob_origin_allowed(url, doc ? doc : "about:blank"))
+        return NULL;
+    const char *requester = ns_fetch_policy_origin(policy);
+    return ns_net_resolve_blob(url, requester ? requester : "", out_type);
 }
 
 /* Completes a blob: fetch immediately from the resolver (404 if missing); FALSE otherwise. */
 static gboolean
 ns_net_complete_blob(const char *url, const char *top_url,
+                     const ns_fetch_policy *policy,
                      NsCancellable *cancellable,
                      NsTaskReadyCallback callback, gpointer user_data)
 {
     if (!g_blob_resolver || !g_str_has_prefix(url, "blob:")) return FALSE;
     char *type = NULL;
+    /* Without a document the browser itself is asking, for a navigation or
+     * a download. */
+    const char *requester = ns_fetch_policy_origin(policy);
+    if (!requester && top_url && *top_url) requester = "";
     GBytes *bytes = ns_net_blob_origin_allowed(url, top_url)
-        ? ns_net_resolve_blob(url, &type) : NULL;
+        ? ns_net_resolve_blob(url, requester, &type) : NULL;
     NsTask *task = ns_task_new(cancellable, callback, user_data);
     ns_task_set_source_tag(task, ns_net_fetch_async);
     ns_response *resp = g_new0(ns_response, 1);
@@ -7580,8 +7595,11 @@ ns_net_request_async(const char         *url,
         }
         if (upgraded) url = upgraded;
     }
+    if (!(navigation & NS_NAV_TOP_LEVEL) && ns_fetch_policy_is_opaque(policy))
+        top_url = "about:blank";
 
-    if (ns_net_complete_blob(url, top_url, cancellable, callback, user_data))
+    if (ns_net_complete_blob(url, top_url, policy, cancellable, callback,
+                             user_data))
         return;
 
     char *key = (!cancellable && !body)
@@ -7651,6 +7669,8 @@ ns_net_request_blocking(const char        *url,
             return ns_fetch_refused(verdict, dest, url);
         if (upgraded) url = upgraded;
     }
+    if (!(navigation & NS_NAV_TOP_LEVEL) && ns_fetch_policy_is_opaque(policy))
+        top_url = "about:blank";
     char *key = (!cancellable && !body)
         ? ns_net_request_key(url, top_url, method, extra_headers) : NULL;
     if (key) {
@@ -7689,6 +7709,22 @@ ns_net_fetch_blocking(const char *url, NsCancellable *cancellable, GError **erro
     return ns_net_request_blocking(url, NULL, "GET", NULL, 0, NULL, NULL,
                                    NS_FETCH_DEST_DOCUMENT, NULL,
                                    cancellable, error);
+}
+
+ns_response *
+ns_net_fetch_download_blocking(const char *url, const char *initiator,
+                               GError **error)
+{
+    if (ns_url_is_http_or_https(url) &&
+        ns_safebrowsing_check_url(url) != NS_SB_SAFE) {
+        ns_response *resp = g_new0(ns_response, 1);
+        resp->final_url = g_strdup(url);
+        resp->error = g_strdup("download from a blocked site stopped");
+        return resp;
+    }
+    ns_net_set_navigation_fetch(TRUE, FALSE);
+    return ns_net_request_blocking(url, initiator, "GET", NULL, 0, NULL, NULL,
+                                   NS_FETCH_DEST_DOCUMENT, NULL, NULL, error);
 }
 
 /* Finishes an async fetch, re-checking policy on the redirected final URL. */

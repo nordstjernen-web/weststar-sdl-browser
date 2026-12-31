@@ -6,6 +6,7 @@
 #include "task.h"
 #include "plat/ns_job.h"
 #include "plat/ns_loop.h"
+#include "security.h"
 
 struct NsTask {
     gint                refs;
@@ -154,6 +155,9 @@ static void
 task_thread_work(void *data)
 {
     NsTask *task = data;
+    /* Tasks fetch and decode what pages send, and nothing else runs on the
+     * job threads. */
+    ns_security_confine_content_thread();
     task->thread_func(task, task->task_data, task->cancellable);
     if (!task->returned)
         g_warning("ns_task: thread function returned no value");

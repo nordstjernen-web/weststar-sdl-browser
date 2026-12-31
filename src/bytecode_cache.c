@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "security.h"
 #include "bytecode_cache.h"
 #include "plat/ns_plat.h"
 #include "plat/ns_fs.h"
@@ -451,6 +452,7 @@ static gpointer
 precompile_worker(gpointer data)
 {
     (void)data;
+    ns_security_confine_content_thread();
     ns_mutex_lock(&g_pool_lock);
     while (!g_pool_quit) {
         precompile_job *job = g_queue_pop_head(&g_pool_jobs);
