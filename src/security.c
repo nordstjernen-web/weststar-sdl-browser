@@ -1368,6 +1368,31 @@ sb_append_subpath(GString *prof, const char *dir)
     g_string_append(prof, "\")\n");
 }
 
+static gboolean
+sb_same_dir(const char *a, const char *b)
+{
+    char ra[PATH_MAX], rb[PATH_MAX];
+    if (!a || !b) return FALSE;
+    return strcmp(realpath(a, ra) ? ra : a, realpath(b, rb) ? rb : b) == 0;
+}
+
+/* The fallback ~/Downloads may be a symlink: what it leads to must lie
+ * strictly below the home directory, and in no hidden directory or
+ * ~/Library, which hold other programs' settings. */
+static gboolean
+sb_downloads_dir_ok(const char *dir)
+{
+    char home[PATH_MAX], real[PATH_MAX];
+    if (!dir || !ns_fs_home_dir() || !realpath(ns_fs_home_dir(), home))
+        return FALSE;
+    if (!realpath(dir, real))
+        return TRUE;    /* not there yet: the grant names the path itself */
+    gsize n = strlen(home);
+    return strncmp(real, home, n) == 0 && real[n] == '/' &&
+           real[n + 1] != '\0' && !strstr(real + n, "/.") &&
+           g_ascii_strncasecmp(real + n, "/Library", 8) != 0;
+}
+
 void
 ns_security_sandbox_init(const char *self_exe)
 {
@@ -1375,6 +1400,13 @@ ns_security_sandbox_init(const char *self_exe)
     if (ns_env_flag("NS_NO_SANDBOX"))
         return;
 
+    /* Confining writes is not enough against code that can start a program
+     * outside the sandbox, or tell a running one what to do. */
+    static const char escape_rules[] =
+        "(deny process-exec*)\n"
+        "(deny process-fork)\n"
+        "(deny appleevent-send)\n"
+        "(deny user-preference-write)\n";
     GString *prof = g_string_new(
         "(version 1)\n"
         "(allow default)\n"
@@ -1385,7 +1417,13 @@ ns_security_sandbox_init(const char *self_exe)
         "  (subpath \"/tmp\")\n"
         "  (subpath \"/dev\")\n");
 
-    sb_append_subpath(prof, ns_fs_user_runtime_dir());
+    /* Without XDG_RUNTIME_DIR the fallback is the user's whole cache
+     * directory, which holds every application's cache. */
+    const char *runtime = ns_getenv("XDG_RUNTIME_DIR");
+    if (runtime && g_path_is_absolute(runtime) &&
+        !sb_same_dir(runtime, ns_fs_user_cache_dir()) &&
+        !sb_same_dir(runtime, ns_fs_home_dir()))
+        sb_append_subpath(prof, runtime);
 
     char *cfg = g_build_filename(ns_fs_user_config_dir(), NS_APP_DIR_NAME, NULL);
     sb_append_subpath(prof, cfg);
@@ -1397,7 +1435,12 @@ ns_security_sandbox_init(const char *self_exe)
     sb_append_subpath(prof, cache);
     g_free(cache);
 
-    sb_append_subpath(prof, ns_security_downloads_dir());
+    const char *downloads = ns_security_downloads_dir();
+    if (sb_downloads_dir_ok(downloads))
+        sb_append_subpath(prof, downloads);
+    else
+        g_info("sandbox: not granting the download directory %s",
+               downloads ? downloads : "(none)");
 
     if (ns_extra_writable_dirs) {
         for (guint i = 0; i < ns_extra_writable_dirs->len; i++)
@@ -1406,11 +1449,24 @@ ns_security_sandbox_init(const char *self_exe)
     }
 
     g_string_append(prof, ")\n");
+    gsize writes_only = prof->len;
+    g_string_append(prof, escape_rules);
 
     char *err = NULL;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     int rc = sandbox_init(prof->str, 0, &err);
+    if (rc != 0) {
+        /* A macOS that does not know one of these operations refuses the
+         * whole profile: keep the file rules at least. */
+        g_warning("sandbox: macOS Seatbelt refused the process rules: %s",
+                  err ? err : "unknown error");
+        if (err)
+            sandbox_free_error(err);
+        err = NULL;
+        g_string_truncate(prof, writes_only);
+        rc = sandbox_init(prof->str, 0, &err);
+    }
 #pragma clang diagnostic pop
     if (rc != 0) {
         g_warning("sandbox: macOS Seatbelt init failed, process is NOT "
