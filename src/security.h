@@ -42,6 +42,10 @@ void ns_security_seccomp_init(void);
  * mappings and memfds stay allowed; new UNIX sockets are refused either way. */
 void ns_security_deny_exec_memory(gboolean whole_process, gboolean gpu_driver);
 
+/* Applies the content-thread filter, without the GPU exception, to the
+ * calling thread; does nothing the second time. */
+void ns_security_confine_content_thread(void);
+
 void ns_security_win32_mitigations_init(gboolean interactive);
 
 gboolean ns_security_csprng_fill(void *buf, gsize len);

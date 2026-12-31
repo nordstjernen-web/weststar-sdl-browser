@@ -40,6 +40,15 @@ ns_env_flag(const char *name)
            g_ascii_strcasecmp(v, "off") != 0;
 }
 
+void
+ns_security_confine_content_thread(void)
+{
+    static NsPrivate done;
+    if (ns_private_get(&done)) return;
+    ns_private_set(&done, GINT_TO_POINTER(1));
+    ns_security_deny_exec_memory(FALSE, FALSE);
+}
+
 static gboolean ns_tool_mode;
 
 void
