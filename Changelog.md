@@ -14,6 +14,9 @@ Weststar SDL Browser 1.0.4:
   defines, and keeps driver-specific shader extensions from the driver.
   An offset object whose `valueOf()` detaches the array no longer leaves
   the upload with a dangling pointer.
+* Security: a page can no longer free an `AudioContext` that is being
+  closed by putting accessors on its `state`, which led to use of freed
+  memory.
 * Security: a Web Audio buffer source whose position is not a finite number
   no longer reads outside its buffer, and an Ogg Vorbis file with an absurd
   sample rate no longer overflows a buffer on 32-bit systems. Two threads
@@ -32,6 +35,9 @@ Weststar SDL Browser 1.0.4:
 * Security: the `sandbox` attribute also governs links, downloads and form
   targets in the frame. A link clicked in a frame opens in that frame, as
   in other browsers; it used to replace the page.
+* Security: a sandboxed frame needs `allow-top-navigation` as well as
+  `allow-popups` to open a window, with `window.open()` or a `_blank`
+  target. There are no popup windows, so what opens one replaces the page.
 * Security: memory can be shared between threads, `WebAssembly.Memory`
   included, only by cross-origin isolated pages, since it makes a precise
   clock.
