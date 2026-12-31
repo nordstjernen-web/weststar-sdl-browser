@@ -32,9 +32,16 @@
 #include "version.h"
 
 #include "plat/ns_sdl.h"
+#include <errno.h>
+#include <fcntl.h>
 #include <locale.h>
 #include <math.h>
 #include <string.h>
+#ifdef G_OS_WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 /* Chrome geometry, in UI units. */
 #define TB_H          40.0f
@@ -397,6 +404,8 @@ set_cursor(NsWindow *w, const char *css)
 typedef struct {
     NsWindow *window;
     char     *url;
+    char     *initiator;
+    char     *suggested;
     char     *path;
     char     *name;
     gboolean  ok;
@@ -433,36 +442,12 @@ download_done(gpointer data)
         g_free(msg);
     }
     g_free(d->url);
+    g_free(d->initiator);
+    g_free(d->suggested);
     g_free(d->path);
     g_free(d->name);
     g_free(d);
     return NS_SOURCE_REMOVE;
-}
-
-static gpointer
-download_worker(gpointer data)
-{
-    Download *d = data;
-    ns_security_deny_exec_memory(FALSE, FALSE);
-    GError *err = NULL;
-    ns_response *resp = ns_net_fetch_blocking(d->url, NULL, &err);
-    if (resp && resp->final_url && !download_url_allowed(resp->final_url)) {
-        ns_response_free(resp);
-        resp = NULL;
-    }
-    if (resp && !resp->error && resp->body &&
-        ns_fs_set_contents(d->path, (const char *)resp->body->data,
-                           (gssize)resp->body->len)) {
-        d->ok = TRUE;
-        d->size = resp->body->len;
-        ns_security_mark_download_origin(d->path,
-                                         resp->final_url ? resp->final_url : d->url);
-    }
-    if (resp)
-        ns_response_free(resp);
-    g_clear_error(&err);
-    ns_sdl_idle_add(download_done, d);
-    return NULL;
 }
 
 static char *
@@ -476,37 +461,98 @@ download_name_from(const char *candidate)
     return ns_download_file_name(base);
 }
 
-static void
-start_download(NsWindow *w, const char *url, const char *suggested)
+/* A file name for url: the suggested one if usable, else from its path. */
+static char *
+download_name_for(const char *url, const char *suggested)
 {
-    if (!url || !*url || !download_url_allowed(url))
-        return;
     char *name = download_name_from(suggested);
     if (!name) {
-        char *path_part = g_strdup(url);
+        g_autofree char *path_part = g_strdup(url);
         char *q = strpbrk(path_part, "?#");
         if (q)
             *q = '\0';
         name = download_name_from(path_part);
-        g_free(path_part);
     }
-    if (!name)
-        name = g_strdup("download");
-    const char *dir = ns_security_downloads_dir();
-    char *path = g_build_filename(dir, name, NULL);
-    for (int n = 1; ns_fs_test(path, NS_FS_TEST_EXISTS) && n < 1000; n++) {
-        g_free(path);
-        char *alt = g_strdup_printf("%s.%d", name, n);
-        path = g_build_filename(dir, alt, NULL);
-        g_free(alt);
+    return name ? name : g_strdup("download");
+}
+
+/* Creates an empty file called name, or name.N where that is taken, in the
+ * downloads directory; returns its path, or NULL. O_EXCL makes the name
+ * ours: no other download, program or symlink can have it. */
+static char *
+download_reserve_file(const char *name)
+{
+    for (int n = 0; n < 1000; n++) {
+        g_autofree char *alt = n ? g_strdup_printf("%s.%d", name, n)
+                                 : g_strdup(name);
+        g_autofree char *path =
+            g_build_filename(ns_security_downloads_dir(), alt, NULL);
+        int fd = g_open(path, O_CREAT | O_EXCL | O_WRONLY, 0600);
+        if (fd >= 0) {
+            close(fd);
+            return g_steal_pointer(&path);
+        }
+        if (errno != EEXIST)
+            return NULL;
     }
+    return NULL;
+}
+
+static gpointer
+download_worker(gpointer data)
+{
+    Download *d = data;
+    ns_security_deny_exec_memory(FALSE, FALSE);
+    GError *err = NULL;
+    ns_response *resp = ns_net_fetch_download_blocking(d->url, d->initiator,
+                                                       &err);
+    if (resp && resp->final_url && !download_url_allowed(resp->final_url)) {
+        ns_response_free(resp);
+        resp = NULL;
+    }
+    if (resp && !resp->error && resp->body) {
+        /* The page names files of its own origin only: not one that a
+         * redirect fetched from elsewhere. */
+        if (d->suggested && resp->final_url &&
+            ns_url_is_http_or_https(resp->final_url) &&
+            !ns_url_same_origin(d->url, resp->final_url)) {
+            g_free(d->name);
+            d->name = download_name_for(resp->final_url, NULL);
+        }
+        d->path = download_reserve_file(d->name);
+        if (d->path &&
+            ns_fs_set_contents(d->path, (const char *)resp->body->data,
+                               (gssize)resp->body->len)) {
+            d->ok = TRUE;
+            d->size = resp->body->len;
+            ns_security_mark_download_origin(
+                d->path, resp->final_url ? resp->final_url : d->url);
+        } else if (d->path) {
+            ns_fs_unlink(d->path);
+        }
+    }
+    if (resp)
+        ns_response_free(resp);
+    g_clear_error(&err);
+    ns_sdl_idle_add(download_done, d);
+    return NULL;
+}
+
+static void
+start_download(NsWindow *w, const char *url, const char *initiator,
+               const char *suggested)
+{
+    if (!url || !*url || !download_url_allowed(url))
+        return;
+    char *name = download_name_for(url, suggested);
     char *msg = g_strdup_printf("%s %s…", ns_i18n("Downloading"), name);
     set_note(w, msg);
     g_free(msg);
     Download *d = g_new0(Download, 1);
     d->window = w;
     d->url = g_strdup(url);
-    d->path = path;
+    d->initiator = g_strdup(initiator);
+    d->suggested = g_strdup(suggested);
     d->name = name;
     NsThread *t = ns_thread_new("ns-download", download_worker, d);
     if (t)
@@ -747,8 +793,10 @@ on_view(NsPageView *v, NsViewEvent evt, const char *text, gpointer user_data)
         break;
     case NS_VIEW_EVT_DOWNLOAD:
         if (text && *text) {
-            char **parts = g_strsplit(text, "\t", 2);
-            start_download(w, parts[0], parts[1] && *parts[1] ? parts[1] : NULL);
+            char **parts = g_strsplit(text, "\t", 3);
+            if (g_strv_length(parts) == 3)
+                start_download(w, parts[0], *parts[1] ? parts[1] : NULL,
+                               *parts[2] ? parts[2] : NULL);
             g_strfreev(parts);
         }
         break;

@@ -19,7 +19,7 @@ typedef enum {
     NS_VIEW_EVT_STATUS,
     NS_VIEW_EVT_HISTORY,
     NS_VIEW_EVT_LOADING,      /* text "1" or "0" */
-    NS_VIEW_EVT_DOWNLOAD,     /* "url\tsuggested-name" */
+    NS_VIEW_EVT_DOWNLOAD,     /* "url\tinitiator\tsuggested-name" */
     NS_VIEW_EVT_ZOOM,         /* percent */
     NS_VIEW_EVT_CURSOR,       /* CSS cursor name, NULL for the default */
     NS_VIEW_EVT_POINTER_LOCK, /* "1" when the page locks the pointer, NULL when it lets go */
