@@ -67,6 +67,7 @@ typedef struct {
     char       *paths;
     gboolean    history;
     gboolean    user_activated;
+    gboolean    from_link;
     gboolean    caret_active;
     gboolean    force_full;
     gint64      frame_time_us;
@@ -206,7 +207,8 @@ struct NsPageView {
     int              js_redirects;
 
     char            *deferred_url;
-    gboolean         deferred_record, deferred_history, deferred_activated;
+    gboolean         deferred_record, deferred_history, deferred_activated,
+                     deferred_from_link;
 
     gboolean         has_selection;
     gboolean         multi_click;
@@ -422,6 +424,8 @@ run_load(NsPageView *v, ns_page_session *s, Req *req)
 {
     Res *res = res_new(v, RES_PAGE, req->seq);
     ns_page_info pg;
+    if (req->from_link)
+        ns_page_session_follow_link(s, req->url);
     if (ns_page_session_open(s, req->url, req->vw, req->vh, pv_settle_ms(),
                              req->history, req->user_activated, &pg) == 0 &&
         pg.ok) {
@@ -552,9 +556,9 @@ run_req(gpointer data)
         } else if (req->action == ACT_CONTEXT) {
             res->prevented = ns_page_session_contextmenu(s, req->x, req->y);
             if (!res->prevented)
-                res->href = ns_page_session_link_at(s, req->x, req->y, NULL);
+                res->href = ns_page_session_pick_link(s, req->x, req->y);
         } else {
-            res->href = ns_page_session_link_at(s, req->x, req->y, NULL);
+            res->href = ns_page_session_pick_link(s, req->x, req->y);
         }
         post(res);
         break;
@@ -1551,7 +1555,7 @@ finish_loading(NsPageView *v)
 
 static void
 do_load(NsPageView *v, const char *url, gboolean record, gboolean history,
-        gboolean user_activated)
+        gboolean user_activated, gboolean from_link)
 {
     if (!url || !*url || v->closed)
         return;
@@ -1594,6 +1598,7 @@ do_load(NsPageView *v, const char *url, gboolean record, gboolean history,
         v->deferred_record = record;
         v->deferred_history = history;
         v->deferred_activated = user_activated;
+        v->deferred_from_link = from_link;
         return;
     }
     v->last_vp_w = v->aw;
@@ -1607,13 +1612,20 @@ do_load(NsPageView *v, const char *url, gboolean record, gboolean history,
     req->vh = layout_px(v, v->ah);
     req->history = history;
     req->user_activated = user_activated;
+    req->from_link = from_link;
     push_req(v, req);
 }
 
 void
 ns_page_view_load(NsPageView *v, const char *url)
 {
-    do_load(v, url, TRUE, FALSE, TRUE);
+    do_load(v, url, TRUE, FALSE, TRUE, FALSE);
+}
+
+void
+ns_page_view_load_link(NsPageView *v, const char *url)
+{
+    do_load(v, url, TRUE, FALSE, TRUE, TRUE);
 }
 
 gboolean ns_page_view_can_back(NsPageView *v) { return v->hist_index > 0; }
@@ -1631,7 +1643,8 @@ ns_page_view_back(NsPageView *v)
         return;
     v->hist_index--;
     emit(v, NS_VIEW_EVT_HISTORY, NULL);
-    do_load(v, g_ptr_array_index(v->history, v->hist_index), FALSE, TRUE, TRUE);
+    do_load(v, g_ptr_array_index(v->history, v->hist_index), FALSE, TRUE, TRUE,
+            FALSE);
 }
 
 void
@@ -1641,7 +1654,8 @@ ns_page_view_forward(NsPageView *v)
         return;
     v->hist_index++;
     emit(v, NS_VIEW_EVT_HISTORY, NULL);
-    do_load(v, g_ptr_array_index(v->history, v->hist_index), FALSE, TRUE, TRUE);
+    do_load(v, g_ptr_array_index(v->history, v->hist_index), FALSE, TRUE, TRUE,
+            FALSE);
 }
 
 void
@@ -1649,9 +1663,9 @@ ns_page_view_reload(NsPageView *v)
 {
     if (v->hist_index >= 0 && v->hist_index < (int)v->history->len)
         do_load(v, g_ptr_array_index(v->history, v->hist_index), FALSE, FALSE,
-                TRUE);
+                TRUE, FALSE);
     else if (v->current_url)
-        do_load(v, v->current_url, FALSE, FALSE, TRUE);
+        do_load(v, v->current_url, FALSE, FALSE, TRUE, FALSE);
 }
 
 void
@@ -1831,7 +1845,7 @@ on_frame(NsPageView *v, Res *res)
     if (current && res->ok && res->nav && *res->nav &&
         v->js_redirects < NS_PROC_MAX_JS_REDIRECTS) {
         v->js_redirects++;
-        do_load(v, res->nav, FALSE, FALSE, FALSE);
+        do_load(v, res->nav, FALSE, FALSE, FALSE, FALSE);
     }
     if (current && res->ok && res->download && *res->download)
         emit(v, NS_VIEW_EVT_DOWNLOAD, res->download);
@@ -1861,7 +1875,7 @@ on_page(NsPageView *v, Res *res)
     if (res->nav && *res->nav) {
         if (v->js_redirects < NS_PROC_MAX_JS_REDIRECTS) {
             v->js_redirects++;
-            do_load(v, res->nav, v->pending_record, FALSE, FALSE);
+            do_load(v, res->nav, v->pending_record, FALSE, FALSE, FALSE);
             return;
         }
         emit(v, NS_VIEW_EVT_STATUS, ns_i18n("Stopped after too many redirects"));
@@ -1903,7 +1917,7 @@ on_link(NsPageView *v, Res *res)
         emit(v, NS_VIEW_EVT_CURSOR, res->cursor ? res->cursor : "pointer");
         if (res->action == ACT_NAVIGATE) {
             navigated = TRUE;
-            ns_page_view_load(v, res->href);
+            ns_page_view_load_link(v, res->href);
         }
     } else {
         emit(v, NS_VIEW_EVT_STATUS, "");
@@ -2113,7 +2127,7 @@ ns_page_view_set_area(NsPageView *v, int x, int y, int w, int h,
         char *u = v->deferred_url;
         v->deferred_url = NULL;
         do_load(v, u, v->deferred_record, v->deferred_history,
-                v->deferred_activated);
+                v->deferred_activated, v->deferred_from_link);
         g_free(u);
         return;
     }

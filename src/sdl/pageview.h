@@ -84,6 +84,9 @@ void     ns_page_view_drop_files(NsPageView *view, float x, float y,
 
 /* Navigation. */
 void        ns_page_view_load(NsPageView *view, const char *url);
+/* Loads a link of the page: unlike an address the user typed, it is sent as
+ * coming from that page. */
+void        ns_page_view_load_link(NsPageView *view, const char *url);
 void        ns_page_view_back(NsPageView *view);
 void        ns_page_view_forward(NsPageView *view);
 void        ns_page_view_reload(NsPageView *view);

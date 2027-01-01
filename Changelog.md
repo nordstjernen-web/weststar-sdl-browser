@@ -32,6 +32,11 @@ Weststar SDL Browser 1.0.4:
 * Security: an element moved with `insertAdjacentElement()` is no longer
   found at its old place, and `before()`, `after()` and `replaceWith()`
   refuse a document instead of emptying it.
+* Security: a link opened with the middle button, Ctrl+click or "Open link"
+  is sent as coming from the page it is on, or from the frame it is in, and
+  not as an address the user typed. `SameSite=Strict` cookies are withheld
+  and the `Referer` and `Sec-Fetch-Site` headers are right. A relative link
+  in a frame also opens relative to that frame.
 * Security: a `ShadowRealm` stays alive while a function wrapped in it runs,
   and so do `ResizeObserver` and `IntersectionObserver` during their
   callbacks.

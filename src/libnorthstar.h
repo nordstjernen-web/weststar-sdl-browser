@@ -71,7 +71,8 @@ int ns_browser_render_layer(ns_browser *browser, const void *key,
                             double scale, unsigned char *out, int stride,
                             int x, int y, int w, int h);
 
-char *ns_browser_link_at(ns_browser *browser, int x, int y);
+char *ns_browser_link_at(ns_browser *browser, int x, int y,
+                         char **out_initiator);
 char *ns_browser_cursor_at(ns_browser *browser, int x, int y);
 char *ns_browser_press(ns_browser *browser, int x, int y, int mods);
 char *ns_browser_release_click(ns_browser *browser, int *out_changed);
