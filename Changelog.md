@@ -73,6 +73,9 @@ Weststar SDL Browser 1.0.4:
   composed is shown underlined in the field, and the page gets the
   composition events; with SDL3 on X11 the input method shows it in its own
   window.
+* Security, from a separate review of Northstar: an `Authorization` header
+  that a page sets is no longer sent on when the request is redirected to
+  another origin.
 * The browser no longer crashes now and then when it is closed, or when a
   headless run ends, while the Safe Browsing lists are being downloaded.
 * A long phrase from an input method goes into the address and find bars
