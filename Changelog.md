@@ -27,6 +27,8 @@ Weststar SDL Browser 1.0.4:
   graphs are cut short; and `OfflineAudioContext.startRendering()` fails
   with a `NotSupportedError` when the script time runs out.
 * A frame's sound stops when the frame is removed or shows another page.
+* Security: changing `withCredentials` after `send()` no longer gives a page
+  response headers that a request with credentials must hide.
 * Security: a `ShadowRealm` stays alive while a function wrapped in it runs,
   and so do `ResizeObserver` and `IntersectionObserver` during their
   callbacks.
