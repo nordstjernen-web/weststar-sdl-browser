@@ -102,6 +102,13 @@ static gint        g_sbg_searches;
 static gint        g_sbg_search_failures;
 static gint        g_sbg_blocks;
 
+/* The list updater. g_sbg_run_lock guards the four below it. */
+static NsMutex    g_sbg_run_lock;
+static NsCond     g_sbg_run_cond;
+static NsThread   *g_sbg_thread;
+static gboolean    g_sbg_stopping;
+static gboolean    g_sbg_downloading;
+
 G_STATIC_ASSERT(G_N_ELEMENTS(sbg_lists) == NS_SB_GOOGLE_LISTS);
 
 static const char *
@@ -618,6 +625,23 @@ sbg_retry_delay(gsize index)
     return MIN(delay, (gint64)SBG_RETRY_MAX_S);
 }
 
+/* Downloads for the updater; NULL without starting once ns_sbg_stop() was called. */
+static GByteArray *
+sbg_updater_get(const char *url)
+{
+    ns_mutex_lock(&g_sbg_run_lock);
+    gboolean stopping = g_sbg_stopping;
+    g_sbg_downloading = !stopping;
+    ns_mutex_unlock(&g_sbg_run_lock);
+    if (stopping)
+        return NULL;
+    GByteArray *body = sbg_http_get(url, 180, SBG_MAX_LIST_BYTES);
+    ns_mutex_lock(&g_sbg_run_lock);
+    g_sbg_downloading = FALSE;
+    ns_mutex_unlock(&g_sbg_run_lock);
+    return body;
+}
+
 static gboolean
 sbg_update_list(gsize index)
 {
@@ -637,7 +661,7 @@ sbg_update_list(gsize index)
         g_string_append(url, "&version=");
         g_string_append(url, esc);
     }
-    GByteArray *body = sbg_http_get(url->str, 180, SBG_MAX_LIST_BYTES);
+    GByteArray *body = sbg_updater_get(url->str);
     g_string_free(url, TRUE);
     gboolean ok = FALSE;
     sbg_update u;
@@ -717,10 +741,18 @@ static gpointer
 sbg_updater(gpointer data)
 {
     (void)data;
-    for (;;) {
+    ns_mutex_lock(&g_sbg_run_lock);
+    while (!g_sbg_stopping) {
+        ns_mutex_unlock(&g_sbg_run_lock);
         gint64 wait = ns_sbg_available() ? sbg_update_due_lists() : 1800;
-        ns_sleep_us((gulong)CLAMP(wait, 60, 1800) * G_USEC_PER_SEC);
+        gint64 until = ns_time_monotonic_us() +
+            CLAMP(wait, 60, 1800) * G_USEC_PER_SEC;
+        ns_mutex_lock(&g_sbg_run_lock);
+        while (!g_sbg_stopping &&
+               ns_cond_wait_until(&g_sbg_run_cond, &g_sbg_run_lock, until))
+            ;
     }
+    ns_mutex_unlock(&g_sbg_run_lock);
     return NULL;
 }
 
@@ -738,10 +770,31 @@ ns_sbg_start(void)
                                             g_free);
     g_sbg_prefix_misses = g_hash_table_new(g_direct_hash, g_direct_equal);
     ns_mutex_unlock(&g_sbg_lock);
-    NsThread *t = ns_thread_try_new("safebrowsing", sbg_updater, NULL, 0);
-    if (t)
-        ns_thread_unref(t);
+    ns_mutex_lock(&g_sbg_run_lock);
+    if (!g_sbg_stopping)
+        g_sbg_thread = ns_thread_try_new("safebrowsing", sbg_updater, NULL, 0);
+    ns_mutex_unlock(&g_sbg_run_lock);
     ns_once_leave(&started);
+}
+
+/* Stops the list updater before exit. FALSE if it is in a download, which can
+ * take minutes to end: the caller must then leave the network and the
+ * configuration alone and end the process with _exit(), because the exit
+ * handlers free the OpenSSL state that the download uses. */
+gboolean
+ns_sbg_stop(void)
+{
+    ns_mutex_lock(&g_sbg_run_lock);
+    g_sbg_stopping = TRUE;
+    ns_cond_broadcast(&g_sbg_run_cond);
+    gboolean downloading = g_sbg_downloading;
+    NsThread *t = downloading ? NULL : g_sbg_thread;
+    if (!downloading)
+        g_sbg_thread = NULL;
+    ns_mutex_unlock(&g_sbg_run_lock);
+    if (t)
+        ns_thread_join(t);
+    return !downloading;
 }
 
 static gboolean

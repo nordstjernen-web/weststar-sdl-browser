@@ -73,6 +73,8 @@ Weststar SDL Browser 1.0.4:
   composed is shown underlined in the field, and the page gets the
   composition events; with SDL3 on X11 the input method shows it in its own
   window.
+* The browser no longer crashes now and then when it is closed, or when a
+  headless run ends, while the Safe Browsing lists are being downloaded.
 * A long phrase from an input method goes into the address and find bars
   whole. It was cut at 15 bytes, about five Chinese characters.
 * With SDL2, keyboard shortcuts such as Ctrl+C and Ctrl+F work on a
