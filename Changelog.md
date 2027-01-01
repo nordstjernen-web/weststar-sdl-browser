@@ -29,6 +29,9 @@ Weststar SDL Browser 1.0.4:
 * A frame's sound stops when the frame is removed or shows another page.
 * Security: changing `withCredentials` after `send()` no longer gives a page
   response headers that a request with credentials must hide.
+* Security: an element moved with `insertAdjacentElement()` is no longer
+  found at its old place, and `before()`, `after()` and `replaceWith()`
+  refuse a document instead of emptying it.
 * Security: a `ShadowRealm` stays alive while a function wrapped in it runs,
   and so do `ResizeObserver` and `IntersectionObserver` during their
   callbacks.
