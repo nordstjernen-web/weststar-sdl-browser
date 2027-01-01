@@ -76,6 +76,11 @@ Weststar SDL Browser 1.0.4:
 * Security, from a separate review of Northstar: an `Authorization` header
   that a page sets is no longer sent on when the request is redirected to
   another origin.
+* Security, from the same review: IP addresses are no longer taken for
+  domain names. Addresses that end in the same two numbers, such as
+  `192.168.1.1` and `203.0.1.1`, counted as one site, and could share
+  cookies. You may have to sign in again to devices that you reach by their
+  IP address.
 * The browser no longer crashes now and then when it is closed, or when a
   headless run ends, while the Safe Browsing lists are being downloaded.
 * A long phrase from an input method goes into the address and find bars

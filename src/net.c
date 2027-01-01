@@ -1676,7 +1676,8 @@ ns_net_cookie_partitions_free(void)
     if (partitions) g_hash_table_destroy(partitions);
 }
 
-/* RFC 6265 domain match: host equals the domain or is a subdomain of it. */
+/* RFC 6265 domain match: host equals the domain or is a subdomain of it. An
+ * IP address matches only itself. */
 static gboolean
 cookie_domain_matches(const char *cookie_domain, const char *host)
 {
@@ -1685,7 +1686,8 @@ cookie_domain_matches(const char *cookie_domain, const char *host)
     return dl > 0 &&
            (g_ascii_strcasecmp(host, d) == 0 ||
             (hl > dl && host[hl - dl - 1] == '.' &&
-             g_ascii_strcasecmp(host + hl - dl, d) == 0));
+             g_ascii_strcasecmp(host + hl - dl, d) == 0 &&
+             !ns_psl_host_is_ip(host)));
 }
 
 /* TRUE if a Netscape cookie line applies to host, path and scheme and is unexpired. */

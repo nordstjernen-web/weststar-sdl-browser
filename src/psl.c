@@ -1,7 +1,7 @@
 /* Weststar SDL Browser — the Public Suffix List, compiled in.
  * The lookups follow libpsl 0.23's is_public_suffix() and
  * psl_registrable_domain() step by step, quirks included, so that the
- * answers are libpsl's.
+ * answers are libpsl's, except that an IP address has no registrable domain.
  * Copyright 2026 Andreas Røsdal
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -106,10 +106,22 @@ ns_psl_is_public_suffix(const char *domain)
     return psl_is_public_suffix(domain);
 }
 
+bool
+ns_psl_host_is_ip(const char *host)
+{
+    if (!host) return false;
+    if (*host == '[') return true;
+    const char *dot = strrchr(host, '.');
+    const char *last = dot ? dot + 1 : host;
+    return *last && last[strspn(last, "0123456789")] == '\0';
+}
+
 const char *
 ns_psl_registrable_domain(const char *domain)
 {
     if (!domain || *domain == '.') return NULL;
+    /* Unlike libpsl, which takes the last two numbers of an address. */
+    if (ns_psl_host_is_ip(domain)) return NULL;
 
     /* As libpsl does, look at no more than the last nine labels. */
     int nlabels = 0;

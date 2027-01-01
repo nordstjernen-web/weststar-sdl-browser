@@ -22,9 +22,13 @@
  * label); true for NULL, as libpsl says. A trailing dot is ignored. */
 bool ns_psl_is_public_suffix(const char *domain);
 
+/* True if the host of a parsed URL is an IP address: in brackets, or with a
+ * number as its last label, which the URL parser takes for nothing else. */
+bool ns_psl_host_is_ip(const char *host);
+
 /* The registrable domain of `domain` (the public suffix and one label
  * before it), as a pointer into `domain`; NULL if it has none (it is a
- * public suffix itself, starts with a dot, or is NULL). */
+ * public suffix itself, an IP address, starts with a dot, or is NULL). */
 const char *ns_psl_registrable_domain(const char *domain);
 
 /* The list's version: its commit and date. */
