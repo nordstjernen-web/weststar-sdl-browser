@@ -1676,7 +1676,8 @@ ns_net_cookie_partitions_free(void)
     if (partitions) g_hash_table_destroy(partitions);
 }
 
-/* RFC 6265 domain match: host equals the domain or is a subdomain of it. */
+/* RFC 6265 domain match: host equals the domain or is a subdomain of it. An
+ * IP address matches only itself. */
 static gboolean
 cookie_domain_matches(const char *cookie_domain, const char *host)
 {
@@ -1685,7 +1686,8 @@ cookie_domain_matches(const char *cookie_domain, const char *host)
     return dl > 0 &&
            (g_ascii_strcasecmp(host, d) == 0 ||
             (hl > dl && host[hl - dl - 1] == '.' &&
-             g_ascii_strcasecmp(host + hl - dl, d) == 0));
+             g_ascii_strcasecmp(host + hl - dl, d) == 0 &&
+             !ns_psl_host_is_ip(host)));
 }
 
 /* TRUE if a Netscape cookie line applies to host, path and scheme and is unexpired. */
@@ -6763,6 +6765,18 @@ ns_cors_preflight(const char *url, const char *top_url, const char *method,
     return refused;
 }
 
+/* Drops the page's Authorization header before a redirect to another origin
+ * (Fetch Standard, HTTP-redirect fetch). */
+static void
+ns_fetch_drop_authorization(GPtrArray *extra_headers)
+{
+    for (guint i = extra_headers ? extra_headers->len : 0; i-- > 0;) {
+        if (g_ascii_strncasecmp(g_ptr_array_index(extra_headers, i),
+                                "Authorization:", 14) == 0)
+            g_ptr_array_remove_index(extra_headers, i);
+    }
+}
+
 /* Fetches with manual redirects, applying extensions, CORS, policy and credentials per hop. */
 static ns_response *
 ns_fetch_sync(const char *url, const char *top_url, const char *method,
@@ -6915,6 +6929,7 @@ ns_fetch_sync(const char *url, const char *top_url, const char *method,
         /* A redirect to another origin needs its own preflight for a
          * non-simple request (307/308 keep the method, body and headers). */
         if (!ns_url_same_origin(cur_url, next)) {
+            ns_fetch_drop_authorization(extra_headers);
             ns_response *refusal = ns_cors_preflight(
                 next, top_url, cur_method, cur_ct, extra_headers, dest,
                 cancellable, partition_top);
