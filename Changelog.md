@@ -26,6 +26,9 @@ Weststar SDL Browser 1.0.4:
   run under the script time limit; lists of absurd length and very deep
   graphs are cut short; and `OfflineAudioContext.startRendering()` fails
   with a `NotSupportedError` when the script time runs out.
+* Scripts in an older text encoding run: a script without a charset of its
+  own is read in the encoding of its page. A page that the server declares
+  as UTF-16 is readable also without a byte order mark.
 * A frame's sound stops when the frame is removed or shows another page.
 * Security: changing `withCredentials` after `send()` no longer gives a page
   response headers that a request with credentials must hide.
