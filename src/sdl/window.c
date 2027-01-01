@@ -718,8 +718,10 @@ run_action(NsWindow *w, int action)
         break;
     case ACT_FOCUS_ADDRESS: focus_address(w); break;
     case ACT_OPEN_LINK:
-        if (w->ctx_link)
-            window_load(w, w->ctx_link);
+        if (w->ctx_link) {
+            set_address(w, w->ctx_link);
+            ns_page_view_load_link(v, w->ctx_link);
+        }
         break;
     case ACT_COPY_LINK:
         if (w->ctx_link) {
