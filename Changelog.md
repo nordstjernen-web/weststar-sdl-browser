@@ -21,6 +21,12 @@ Weststar SDL Browser 1.0.4:
   no longer reads outside its buffer, and an Ogg Vorbis file with an absurd
   sample rate no longer overflows a buffer on 32-bit systems. Two threads
   could also use an audio player while a third released it.
+* Security: a page can no longer hang the browser through Web Audio. Its
+  `onaudioprocess` handlers, and the accessors it can put on audio nodes,
+  run under the script time limit; lists of absurd length and very deep
+  graphs are cut short; and `OfflineAudioContext.startRendering()` fails
+  with a `NotSupportedError` when the script time runs out.
+* A frame's sound stops when the frame is removed or shows another page.
 * Security: a `ShadowRealm` stays alive while a function wrapped in it runs,
   and so do `ResizeObserver` and `IntersectionObserver` during their
   callbacks.
