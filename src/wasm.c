@@ -156,7 +156,11 @@ static JSValue ns_wasm_shared_memory_new(JSContext *ctx, uint32_t initial,
                                          gboolean has_maximum);
 
 typedef struct {
+    /* The realm the Memory was made in.  The Memory can outlive it, in the
+     * hands of another document: never use it but through
+     * ns_js_live_context(). */
     JSContext *ctx;
+    JSRuntime *rt;
     JSValue instance;
     JSValue buffer;
     guint8 *base;
@@ -948,10 +952,12 @@ ns_wasm_memory_detach_buffer(ns_wasm_memory *m)
 {
     if (!m || JS_IsUndefined(m->buffer))
         return;
-    /* a SharedArrayBuffer is never detached */
-    if (!m->shared)
-        JS_DetachArrayBuffer(m->ctx, m->buffer);
-    JS_FreeValue(m->ctx, m->buffer);
+    /* A SharedArrayBuffer is never detached.  Nor is anything while the
+     * page's script state is being freed: no script runs after that. */
+    JSContext *ctx = ns_js_live_context(m->rt, m->ctx);
+    if (!m->shared && ctx)
+        JS_DetachArrayBuffer(ctx, m->buffer);
+    JS_FreeValueRT(m->rt, m->buffer);
     m->buffer = JS_UNDEFINED;
     m->base = NULL;
     m->size = 0;
@@ -2216,6 +2222,7 @@ ns_wasm_build_exports(JSContext *ctx, JSValueConst instance_obj,
                 }
                 ns_wasm_memory *m = g_new0(ns_wasm_memory, 1);
                 m->ctx = ctx;
+                m->rt = JS_GetRuntime(ctx);
                 m->instance = JS_DupValue(ctx, instance_obj);
                 m->buffer = JS_UNDEFINED;
                 JS_SetOpaque(mem_obj, m);
@@ -2382,8 +2389,9 @@ ns_wasm_copy_staging_around_segments(ns_wasm_instance *wi, guint8 *base,
     return TRUE;
 }
 
-/* Moves an imported Memory's staging into the instance memory and binds imported Table. */
-static void
+/* Moves an imported Memory's staging into the instance memory and binds imported Table.
+ * FALSE if the instance's memory could not be made as large as the Memory. */
+static gboolean
 ns_wasm_adopt_provided_imports(JSContext *ctx, JSValueConst instance_obj,
                                ns_wasm_instance *wi)
 {
@@ -2402,8 +2410,8 @@ ns_wasm_adopt_provided_imports(JSContext *ctx, JSValueConst instance_obj,
             guint64 have = wasm_memory_get_cur_page_count(mem);
             guint64 want = bytes_per_page
                 ? m->staging_size / bytes_per_page : 0;
-            if (want > have)
-                wasm_memory_enlarge(mem, want - have);
+            if (want > have && !wasm_memory_enlarge(mem, want - have))
+                return FALSE;
             guint8 *base = wasm_memory_get_base_address(mem);
             size_t size = (size_t)wasm_memory_get_cur_page_count(mem) *
                           wasm_memory_get_bytes_per_page(mem);
@@ -2432,6 +2440,7 @@ ns_wasm_adopt_provided_imports(JSContext *ctx, JSValueConst instance_obj,
         if (t && JS_IsUndefined(t->instance))
             t->instance = JS_DupValue(ctx, instance_obj);
     }
+    return TRUE;
 }
 
 /* Instantiates a Module with an import object; rejects re-entrant instantiation of a module. */
@@ -2557,7 +2566,11 @@ ns_wasm_instance_create(JSContext *ctx, JSValueConst module_obj,
     JS_SetOpaque(obj, wi);
     wasm_runtime_set_custom_data(inst, wi);
 
-    ns_wasm_adopt_provided_imports(ctx, obj, wi);
+    if (!ns_wasm_adopt_provided_imports(ctx, obj, wi)) {
+        JS_FreeValue(ctx, obj);
+        return JS_ThrowRangeError(ctx, "WebAssembly.Instance: out of memory "
+                                  "for the imported Memory");
+    }
 
     wi->exports = ns_wasm_build_exports(ctx, obj, wi, mod);
     if (JS_IsException(wi->exports)) {
@@ -2709,6 +2722,7 @@ ns_wasm_memory_ctor(JSContext *ctx, JSValueConst new_target, int argc,
         return obj;
     ns_wasm_memory *m = g_new0(ns_wasm_memory, 1);
     m->ctx = ctx;
+    m->rt = JS_GetRuntime(ctx);
     m->instance = JS_UNDEFINED;
     m->buffer = JS_UNDEFINED;
     m->staging = g_malloc0(bytes ? (size_t)bytes : 1);
@@ -2828,6 +2842,7 @@ ns_wasm_cross_thread_import(JSContext *ctx, guint64 id)
     } else {
         ns_wasm_memory *m = g_new0(ns_wasm_memory, 1);
         m->ctx = ctx;
+        m->rt = JS_GetRuntime(ctx);
         m->instance = JS_UNDEFINED;
         m->buffer = JS_UNDEFINED;
         m->max_pages = max_pages;
@@ -2869,6 +2884,7 @@ ns_wasm_shared_memory_new(JSContext *ctx, uint32_t initial, uint32_t maximum,
     }
     ns_wasm_memory *m = g_new0(ns_wasm_memory, 1);
     m->ctx = ctx;
+    m->rt = JS_GetRuntime(ctx);
     m->instance = JS_UNDEFINED;
     m->buffer = JS_UNDEFINED;
     m->max_pages = maximum;
