@@ -34762,9 +34762,12 @@ ns_element_setAttributeNode(JSContext *ctx, JSValueConst this_val,
         prev_state = ns_attr_state(old);
         if (prev_state) ns_attr_state_detach(prev_state);
     }
+    /* Setting it can run page script (beforetoggle), which may replace the
+     * value of the Attr. */
+    g_autofree char *value = g_strdup(state->value ? state->value : "");
     ns_js_set_attr_ns_recorded(js_from_ctx(ctx), n, state->namespace_uri,
                                state->prefix, state->local_name, state->name,
-                               state->value ? state->value : "");
+                               value);
     ns_attr_state_attach(ctx, argv[0], state, n);
     return old;
 }
