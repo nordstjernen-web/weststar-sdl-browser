@@ -10,8 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-
+/* With the bounds checks on, Wuffs uses an attribute that only Clang knows. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wattributes"
 #include "wuffs-v0.4.c"
+#pragma GCC diagnostic pop
 
 enum {
     NS_WUFFS_MAX_DIM    = 16384,

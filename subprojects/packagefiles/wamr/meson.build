@@ -12,7 +12,7 @@ libm = cc.find_library('m', required: false)
 
 # The parent's hardening and code-generation flags, which a subproject does
 # not inherit; the interpreter runs untrusted code, so it keeps them.
-wamr_c_args = get_option('parent_c_args') + cc.get_supported_arguments(['-w']) + [
+wamr_c_args = get_option('parent_c_args') + cc.get_supported_arguments(['-w', '-fno-strict-aliasing']) + [
   '-DBH_MALLOC=wasm_runtime_malloc',
   '-DBH_FREE=wasm_runtime_free',
   '-DWASM_ENABLE_INTERP=1',

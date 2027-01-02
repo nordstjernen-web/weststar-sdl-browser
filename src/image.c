@@ -654,7 +654,10 @@ on_image_fetched(NsTask *result, gpointer user_data)
         pending->img->failed = TRUE;
         pending->img->failed_at_us = ns_time_monotonic_us();
         pending->img->error = g_strdup("empty response");
-    } else if (ns_config_get()->async_image_decode) {
+    } else if (ns_config_get()->async_image_decode &&
+               !ns_svg_bytes_look_like_svg(resp->body->data, resp->body->len)) {
+        /* The text of an SVG uses the web-font tables, which belong to this
+         * thread, so only raster formats are decoded on a worker. */
         ns_decode_job *job = g_new0(ns_decode_job, 1);
         job->pending = pending;
         job->body = g_bytes_new(resp->body->data, resp->body->len);

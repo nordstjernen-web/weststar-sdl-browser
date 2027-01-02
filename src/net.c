@@ -17,6 +17,7 @@
 #include "plat/ns_fs.h"
 #include "content_decode.h"
 #include "trace.h"
+#include "bytecode_cache.h"
 #include "cache.h"
 #include "config.h"
 #include "i18n.h"
@@ -1093,7 +1094,9 @@ ns_url_site_from(const char *url)
 {
     if (!url || !*url) return NULL;
     g_autoptr(ns_url_parts) p = ns_url_parts_new(url);
-    if (!p || !p->protocol || !p->hostname) return NULL;
+    /* Without a host there is no site: two data: or blob: URLs are not of
+     * one. */
+    if (!p || !p->protocol || !p->hostname || !*p->hostname) return NULL;
     g_autofree char *lower = g_ascii_strdown(p->hostname, -1);
     const char *reg = ns_psl_registrable_domain(lower);
     const char *site_host = (reg && *reg) ? reg : p->hostname;
@@ -1113,7 +1116,7 @@ ns_url_is_same_site(const char *a, const char *b)
 
     g_autofree char *ha = ns_url_host_from(a);
     g_autofree char *hb = ns_url_host_from(b);
-    if (!ha || !hb) return FALSE;
+    if (!ha || !hb || !*ha || !*hb) return FALSE;
     if (g_ascii_strcasecmp(ha, hb) == 0) return TRUE;
     gsize la = strlen(ha), lb = strlen(hb);
     if (la > lb + 1 && ha[la - lb - 1] == '.' &&
@@ -1942,7 +1945,7 @@ ns_net_cookie_store_from_js(const char *url, const char *top_url,
     }
     if (name_len >= 7 && g_ascii_strncasecmp(name, "__Host-", 7) == 0 &&
         (!secure || !is_https || (domain_attr && *domain_attr) ||
-         (path_attr && *path_attr && strcmp(path_attr, "/") != 0))) {
+         !path_attr || strcmp(path_attr, "/") != 0)) {
         g_free(domain_attr); g_free(path_attr); return;
     }
 
@@ -5208,6 +5211,7 @@ about_settings_clear(void)
 {
     ns_history_clear();
     ns_cache_clear();
+    ns_bytecode_cache_clear();
     ns_net_cookies_clear();
     ns_net_site_storage_clear();
 }
@@ -5841,7 +5845,11 @@ ns_fetch_sync_hop(const char *url, const char *top_url, const char *method,
     gboolean range_request = FALSE;
     for (guint i = 0; extra_headers && i < extra_headers->len; i++) {
         const char *h = g_ptr_array_index(extra_headers, i);
-        if (g_ascii_strncasecmp(h, "Range:", 6) == 0) range_request = TRUE;
+        /* Neither a partial answer nor one that needed the request's own
+         * Authorization is for the cache, to read or to fill. */
+        if (g_ascii_strncasecmp(h, "Range:", 6) == 0 ||
+            g_ascii_strncasecmp(h, "Authorization:", 14) == 0)
+            range_request = TRUE;
     }
     for (guint i = 0; extra_headers && i < extra_headers->len; i++) {
         const char *h = g_ptr_array_index(extra_headers, i);
@@ -6210,7 +6218,10 @@ ns_fetch_sync_hop(const char *url, const char *top_url, const char *method,
     g_autoptr(GPtrArray) hsts_entries = NULL;
     ns_hsts_feed hsts_feed = { NULL, 0 };
     const char *hsts_curl = ns_net_hsts_curl_path();
-    if (hsts_curl && ns_net_is_private()) {
+    /* Read only, in a private window and when this transfer goes without
+     * certificate verification: what such a server says about HSTS must not
+     * be kept. */
+    if (hsts_curl && (ns_net_is_private() || tls_exception)) {
         hsts_entries = ns_hsts_snapshot(hsts_curl);
         hsts_feed.entries = hsts_entries;
         curl_easy_setopt(curl, CURLOPT_HSTS_CTRL, (long)CURLHSTS_ENABLE);
@@ -6716,6 +6727,8 @@ ns_cors_preflight(const char *url, const char *top_url, const char *method,
             "Access-Control-Request-Headers: %s", names->str));
         g_string_free(names, TRUE);
     }
+    /* A preflight asks leave; it carries no credentials itself. */
+    g_ptr_array_add(hdrs, g_strdup("X-ND-Omit-Cookies: 1"));
     GError *err = NULL;
     ns_response *pre = ns_fetch_sync_hop(url, top_url, "OPTIONS", NULL, 0,
                                          NULL, hdrs, cancellable, &err,
