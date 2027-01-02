@@ -198,6 +198,32 @@ disk_file_older_first(gconstpointer a, gconstpointer b)
     return x->mtime < y->mtime ? -1 : x->mtime > y->mtime ? 1 : 0;
 }
 
+/* Empties the cache in memory and on disk (Clear browsing data). */
+void
+ns_bytecode_cache_clear(void)
+{
+    ns_mutex_lock(&g_lock);
+    if (g_mem) g_hash_table_remove_all(g_mem);
+    g_mem_bytes = 0;
+    char *base = g_strdup(g_dir);
+    ns_mutex_unlock(&g_lock);
+    if (!base) return;
+    NsDir *top = ns_dir_open(base);
+    const char *sub;
+    while (top && (sub = ns_dir_read_name(top))) {
+        g_autofree char *subdir = g_build_filename(base, sub, NULL);
+        NsDir *d = ns_dir_open(subdir);
+        const char *name;
+        while (d && (name = ns_dir_read_name(d))) {
+            g_autofree char *path = g_build_filename(subdir, name, NULL);
+            if (ns_fs_test(path, NS_FS_TEST_IS_REGULAR)) g_unlink(path);
+        }
+        if (d) ns_dir_close(d);
+    }
+    if (top) ns_dir_close(top);
+    g_free(base);
+}
+
 /* Deletes least recently used cache files until the disk cache fits its cap. */
 static void
 prune_disk(void)
