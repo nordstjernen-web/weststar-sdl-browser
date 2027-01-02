@@ -522,7 +522,7 @@ parse_container_for(const child_box *parent, guint32 wanted, child_box *found)
 {
     byte_cursor c;
     cursor_init(&c, parent->payload, parent->payload_length);
-    child_box child;
+    child_box child = { 0 };
     while (cursor_next_box(&c, &child) > 0) {
         if (child.type == wanted) {
             *found = child;

@@ -54,14 +54,26 @@ suppressed_warnings = [
   '-Wno-constant-logical-operand',
 ]
 
-# A C library without level 3 (glibc before 2.34) treats it as level 2.
+# A compiler gets those of these flags that it knows, so an old one builds
+# the browser without the newer protections. A C library without level 3
+# (glibc before 2.34) treats it as level 2.
 hardening_c_flags = [
   '-fstack-protector-strong',
   '-fstack-clash-protection',
   '-fcf-protection=full',
   '-U_FORTIFY_SOURCE',
   '-D_FORTIFY_SOURCE=3',
+  # -fcf-protection for 64-bit Arm (GCC 9, Clang 8).
+  '-mbranch-protection=standard',
+  # Local variables start as zero (GCC 12, Clang 16).
+  '-ftrivial-auto-var-init=zero',
 ]
+# An index outside an array of known size stops the browser (GCC 13, Clang).
+# The two go together: without the second the first needs a runtime library.
+bounds_trap_flags = ['-fsanitize=bounds', '-fsanitize-trap=bounds']
+if cc.has_multi_arguments(bounds_trap_flags)
+  hardening_c_flags += bounds_trap_flags
+endif
 
 hardening_link_flags = [
   '-Wl,-z,relro',
@@ -78,6 +90,21 @@ add_project_arguments(
 
 add_project_link_arguments(
   cc.get_supported_link_arguments(hardening_link_flags),
+  language: 'c',
+)
+
+# The original QuickJS (-Djs_engine=quickjs) keeps a value's reference count
+# in front of the pointer and reads it through two struct types, one in
+# quickjs.c and one in the inline functions of quickjs.h that the browser
+# compiles. The language rules let the compiler assume that the two never
+# meet, and GCC's LTO then miscounts: an object is freed while in use. The
+# flag is needed on the link line too, where LTO generates the code.
+add_project_arguments(
+  cc.get_supported_arguments(['-fno-strict-aliasing']),
+  language: 'c',
+)
+add_project_link_arguments(
+  cc.get_supported_link_arguments(['-fno-strict-aliasing']),
   language: 'c',
 )
 

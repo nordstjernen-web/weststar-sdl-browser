@@ -17,7 +17,7 @@ quickjs_c_args = [
   '-D_GNU_SOURCE',
   '-DCONFIG_VERSION="@0@"'.format(meson.project_version()),
 ]
-quickjs_c_args += cc.get_supported_arguments(['-fwrapv', '-w'])
+quickjs_c_args += cc.get_supported_arguments(['-fwrapv', '-w', '-fno-strict-aliasing'])
 if host_machine.system() == 'windows'
   quickjs_c_args += ['-D__USE_MINGW_ANSI_STDIO']
 endif
