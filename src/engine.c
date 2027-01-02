@@ -26,6 +26,7 @@
 #include "paint.h"
 #include "render.h"
 #include "security.h"
+#include "svg.h"
 #include "trace.h"
 
 typedef struct fetch_state {
@@ -1470,7 +1471,10 @@ on_image_fetch_async_done(NsTask *result, gpointer user_data)
     g_clear_error(&err);
     gboolean usable = !s->dead && resp && !resp->error && resp->body &&
                       resp->body->len > 0;
-    if (usable && ns_config_get()->async_image_decode) {
+    if (usable && ns_config_get()->async_image_decode &&
+        !ns_svg_bytes_look_like_svg(resp->body->data, resp->body->len)) {
+        /* The text of an SVG uses the web-font tables, which belong to this
+         * thread, so only raster formats are decoded on a worker. */
         GBytes *body = g_bytes_new(resp->body->data, resp->body->len);
         it->final_url = g_strdup(resp->final_url);
         it->cors_allow_origin = g_strdup(resp->cors_allow_origin);
