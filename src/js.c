@@ -62553,11 +62553,16 @@ ns_js_run_script_element(ns_js *js, ns_node *n, const char *origin)
         }
         if (resp && resp->status == 200 && resp->body &&
             resp->body->len <= NS_MAX_SCRIPT_BYTES) {
-            if (!ns_security_sri_check(integrity,
+            if ((ns_security_sri_present(integrity) &&
+                 !cors_allows(origin, resp->final_url ? resp->final_url
+                                                      : abs_url,
+                              resp->cors_allow_origin)) ||
+                !ns_security_sri_check(integrity,
                                        resp->body->data, resp->body->len)) {
                 if (js->log_cb) {
                     char *line = g_strdup_printf(
-                        "SRI mismatch: script %s (integrity=\"%s\")",
+                        "SRI: script %s does not match, or is of another "
+                        "origin and not shared (integrity=\"%s\")",
                         abs_url, integrity);
                     js->log_cb(line, js->log_user_data);
                     g_free(line);
@@ -64153,9 +64158,13 @@ ns_js_run_iframe_scripts(ns_js *js, ns_node *content_root,
                 gboolean nosniff_blocked = r &&
                     ns_net_header_is_nosniff(r->x_content_type_options) &&
                     !content_type_is_javascript(r->content_type);
+                const char *integrity = ns_element_get_attr(n, "integrity");
                 if (!nosniff_blocked && r && r->body && r->body->len > 0 &&
                     !r->error && (r->status == 200 || r->status == 0) &&
-                    ns_security_sri_check(ns_element_get_attr(n, "integrity"),
+                    (!ns_security_sri_present(integrity) ||
+                     cors_allows(origin, r->final_url ? r->final_url : abs_url,
+                                 r->cors_allow_origin)) &&
+                    ns_security_sri_check(integrity,
                                           r->body->data, r->body->len)) {
                     gsize src_len = r->body->len;
                     g_autofree char *text =
