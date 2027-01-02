@@ -34,7 +34,13 @@ memory-safety bug in the engine is not contained between pages.
 
 - **Compiler and linker** (`meson.build`): PIE, full RELRO, non-executable
   stack, `-fstack-protector-strong`, `-fstack-clash-protection`,
-  `-fcf-protection=full`, `_FORTIFY_SOURCE=3`, `-Wformat=2`. There is no
+  `-fcf-protection=full` (`-mbranch-protection=standard` on 64-bit Arm),
+  `_FORTIFY_SOURCE=3`, `-Wformat=2`. An index outside an array of known
+  size stops the browser (`-fsanitize=bounds` in trap mode, GCC 13 or
+  Clang), and local variables start as zero
+  (`-ftrivial-auto-var-init=zero`, GCC 12 or Clang 16). An older compiler
+  builds the browser without what it lacks. The JavaScript engine is a
+  subproject and is built without these flags. There is no
   JIT: JavaScript runs on the QuickJS interpreter and WebAssembly on the
   WAMR fast interpreter.
 - **Heap:** on glibc, `M_PERTURB` poisons freed and new allocations
@@ -143,7 +149,8 @@ disables the suite.
   `javascript:` need `'unsafe-inline'`; `eval` needs `'unsafe-eval'`. Not
   supported: `script-src-attr`, `style-src-attr`,
   `upgrade-insecure-requests`, report-only and reporting.
-- **SRI** is checked for scripts and `<link>` stylesheets.
+- **SRI** is checked for scripts and `<link>` stylesheets. One from another
+  origin must also be shared with the page (CORS).
 - **Address bar** shows the WHATWG-serialised URL: IDN hosts as punycode,
   no `user:password@`.
 - **`about:` pages** with settings are reachable only from the browser

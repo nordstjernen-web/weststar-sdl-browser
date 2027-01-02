@@ -126,6 +126,45 @@ Weststar SDL Browser 1.0.4:
   regexp compiler that Weststar carried as a patch.
 * Dependencies: minimp3 `928adbc`, which corrects 8 kHz MP3 files with
   mixed blocks, and the newest Public Suffix List (`fb7b2f6`).
+* Security: page script can no longer make the browser use freed memory
+  through `insertAdjacentHTML()` next to a form field, by passing the page's
+  own document to `insertAdjacentElement()` (the browser crashed), by
+  changing an `Attr` while `setAttributeNode()` sets it, with a setter on
+  `Array.prototype` while a list of elements is collected, by posting a
+  `SharedArrayBuffer` it has just made, or through a `WebAssembly.Memory`
+  that outlives its page. Three more cases are closed: a request with an
+  `AbortSignal` that ends after its page, a page with canvases that is
+  closed, and an SVG image with text that was drawn on a second thread. From
+  Northstar and Nordstjernen.
+* Security: a style sheet with broken UTF-8 no longer makes the browser read
+  past the end of its text. From Northstar.
+* Security: `integrity` is honoured when its algorithm is written in
+  capitals. A script with the wrong hash ran. A file of another site with an
+  `integrity` must now be shared with the page (CORS). From Northstar.
+* Security: `postMessage()` without a target reaches only windows of the
+  sender's own origin, and `window.find()` no longer tells a page what a
+  frame of another site says. From Northstar.
+* Security: a Content-Security-Policy in a `<meta>` may have line breaks, and
+  a `<base>` it refuses no longer moves style sheets and images. Answers to
+  requests with an `Authorization` header are not cached, `Cache-Control` is
+  read in any case, and clearing the browsing data also removes the compiled
+  scripts. From Northstar.
+* `confirm()` answers no and `prompt()` answers nothing, as the HTML standard
+  asks of a browser that shows no such dialog. They answered yes and the
+  suggested text, so a page that asked "Are you sure?" went ahead unasked.
+  From Northstar.
+* Memory: a page that is closed gives back its memory also when it used
+  observers, `matchMedia()`, a `NodeIterator` or WebAssembly tables. A body
+  stream of the wrong type and a `MutationObserver` with a made-up list of
+  names can no longer fill the memory. From Northstar and Nordstjernen.
+* Security: where the compiler can (GCC 13, or Clang 16), an index outside an
+  array of known size stops the browser instead of reading or writing other
+  memory, and local variables start as zero. Older compilers build Weststar
+  as before; no requirement is raised.
+* The original QuickJS (`-Djs_engine=quickjs`) and WebAssembly are built with
+  `-fno-strict-aliasing`. GCC's link-time optimization could miscount the
+  references to a JavaScript object and free it while in use. An existing
+  checkout needs `meson subprojects update --reset quickjs wamr`.
 
 Weststar SDL Browser 1.0.3:
 ===========================
