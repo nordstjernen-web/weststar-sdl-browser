@@ -27616,6 +27616,49 @@ ns_js_remove_attr_ns_recorded(ns_js *js, ns_node *n, const char *namespace_uri,
     g_free(old_copy);
 }
 
+#define NS_MUT_ATTRIBUTE_FILTER_MAX       4096u
+#define NS_MUT_ATTRIBUTE_FILTER_BYTES_MAX (1024u * 1024u)
+
+/* The names in an attributeFilter, or NULL with an exception pending. The
+ * page decides what "length" says, so both the number of names and their
+ * size are limited. */
+static GPtrArray *
+ns_mut_attribute_filter_read(JSContext *ctx, JSValueConst names)
+{
+    uint32_t len = 0;
+    JSValue length = JS_GetPropertyStr(ctx, names, "length");
+    int read = JS_IsException(length) ? -1 : JS_ToUint32(ctx, &len, length);
+    JS_FreeValue(ctx, length);
+    if (read < 0) return NULL;
+    if (len > NS_MUT_ATTRIBUTE_FILTER_MAX) {
+        JS_ThrowRangeError(ctx,
+            "MutationObserver.observe: attributeFilter is too long");
+        return NULL;
+    }
+    GPtrArray *filter = g_ptr_array_new_with_free_func(g_free);
+    gsize bytes = 0;
+    for (uint32_t i = 0; i < len; i++) {
+        JSValue v = JS_GetPropertyUint32(ctx, names, i);
+        size_t size = 0;
+        const char *s = JS_IsException(v) ? NULL : JS_ToCStringLen(ctx, &size, v);
+        JS_FreeValue(ctx, v);
+        bytes += size;
+        if (s && bytes <= NS_MUT_ATTRIBUTE_FILTER_BYTES_MAX) {
+            g_ptr_array_add(filter, g_strdup(s));
+            JS_FreeCString(ctx, s);
+            continue;
+        }
+        if (s) {
+            JS_FreeCString(ctx, s);
+            JS_ThrowRangeError(ctx,
+                "MutationObserver.observe: attributeFilter is too long");
+        }
+        g_ptr_array_free(filter, TRUE);
+        return NULL;
+    }
+    return filter;
+}
+
 /* MutationObserver.observe(): applies option defaulting and validation, replaces old entry. */
 static JSValue
 ns_mut_observer_observe(JSContext *ctx, JSValueConst this_val,
@@ -27646,17 +27689,12 @@ ns_mut_observer_observe(JSContext *ctx, JSValueConst this_val,
         if (character_data_old_set && !character_data_set)
             t.character_data = TRUE;
         JSValue afv = JS_GetPropertyStr(ctx, argv[1], "attributeFilter");
+        if (JS_IsException(afv)) return JS_EXCEPTION;
         if (JS_IsObject(afv) && !JS_IsNull(afv)) {
-            uint32_t len = ns_js_array_length(ctx, afv);
-            t.attribute_filter = g_ptr_array_new_with_free_func(g_free);
-            for (uint32_t i = 0; i < len; i++) {
-                JSValue iv = JS_GetPropertyUint32(ctx, afv, i);
-                const char *s = JS_ToCString(ctx, iv);
-                if (s) {
-                    g_ptr_array_add(t.attribute_filter, g_strdup(s));
-                    JS_FreeCString(ctx, s);
-                }
-                JS_FreeValue(ctx, iv);
+            t.attribute_filter = ns_mut_attribute_filter_read(ctx, afv);
+            if (!t.attribute_filter) {
+                JS_FreeValue(ctx, afv);
+                return JS_EXCEPTION;
             }
             if (!attributes_set) { t.attributes = TRUE; attributes_set = TRUE; }
         }
