@@ -33541,6 +33541,12 @@ ns_element_insertAdjacentElement(JSContext *ctx, JSValueConst this_val,
     if (!pos) return JS_NULL;
     ns_node *child = ns_unwrap_element_mut(argv[1]);
     if (!child) { JS_FreeCString(ctx, pos); return JS_NULL; }
+    /* Only an element may be inserted: the page's own document would become
+     * a child of one, and be freed twice. */
+    if (child->kind != NS_NODE_ELEMENT || ns_node_is_shadow_root(child)) {
+        JS_FreeCString(ctx, pos);
+        return JS_ThrowTypeError(ctx, "Argument 2 is not an Element");
+    }
     int chk = ns_insert_adjacent_check(ctx, self, pos, FALSE, child);
     if (chk <= 0) { JS_FreeCString(ctx, pos); return chk < 0 ? JS_EXCEPTION : JS_NULL; }
     ns_js *_j = js_from_ctx(ctx);
